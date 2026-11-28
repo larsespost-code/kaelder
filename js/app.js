@@ -463,7 +463,12 @@ window.addEventListener('hashchange', function () { const p = location.hash.slic
 
 /* ---------------------------------------------------------------- swipe mellem fanerne (som i Blindervenner-dashboardet) */
 (function () {
-  const NO = '.chart,.tw,.hml,input,select,textarea,.seg,.toolbar,.chips,.drawer,#pop,.pl';
+  const NO = '.chart,.hml,input,select,textarea,.seg,.toolbar,.chips,.drawer,#pop';
+  // tabeller og lister blokerer kun swipe, hvis de faktisk kan rulle sidelæns
+  P.swipeBlocked = function (t) {
+    if (t.closest(NO)) return true;
+    const sc = t.closest('.tw,.pl'); return !!(sc && sc.scrollWidth > sc.clientWidth + 2);
+  };
   const EASE = 'cubic-bezier(.22,.8,.25,1)';
   const reduce = function () { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; };
   const T = function (ms) { return Math.round(ms * (reduce() ? 0.6 : 1)); };
@@ -499,7 +504,7 @@ window.addEventListener('hashchange', function () { const p = location.hash.slic
   function abort() { x0 = null; mode = null; dx = 0; const v = root(); v.style.transition = ''; v.style.transform = ''; v.style.opacity = ''; v.classList.remove('dragging'); hidePeek(); }
   document.addEventListener('touchstart', function (e) {
     if (x0 !== null && e.touches.length > 1) { abort(); return; }
-    if (busy || e.touches.length !== 1 || idx() < 0 || document.body.classList.contains('drawer-open') || document.querySelector('.drawer.open') || e.target.closest(NO) || !e.target.closest('#view')) { x0 = null; return; }
+    if (busy || e.touches.length !== 1 || idx() < 0 || document.body.classList.contains('drawer-open') || document.querySelector('.drawer.open') || !e.target.closest('#view') || P.swipeBlocked(e.target)) { x0 = null; return; }
     x0 = lastX = e.touches[0].clientX; y0 = e.touches[0].clientY; lastT = Date.now(); mode = null; dx = 0; vx = 0;
   }, { passive: true });
   document.addEventListener('touchmove', function (e) {

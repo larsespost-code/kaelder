@@ -399,7 +399,7 @@ P.purchaseTrends = function (pur) {
   const nowY = new Date().getFullYear();
   const byY = new Map(years.map(function (y) { return [y, []]; }));
   pur.forEach(function (p) { byY.get(yearOf(p.date)).push(p); });
-  const get = dim === 'total' ? function () { return 'I alt'; } : K.DIMS[dim].get;
+  const get = K.DIMS[dim].get;
   const ev = function (p) { return { w: p.w, qty: p.qty, price: p.price || p.w.price || 0, ml: 750, loc: '', store: p.store }; };
   const tot = new Map(); pur.forEach(function (p) { const k = get(ev(p)); tot.set(k, (tot.get(k) || 0) + p.qty); });
   const keys = Array.from(tot).sort(function (a, b) { return b[1] - a[1]; }).map(function (x) { return x[0]; });
@@ -575,7 +575,7 @@ P.priceChart = function (it) {
 P.udvMain = function () {
   const db = A.db;
   let h = head('Udvikling', 'Hvordan samlingen har ændret sig år for år. Vælg hvad der skal fordeles på, og om du vil se beholdningen eller årets køb.');
-  const dim = ui('ud_d', 'color');
+  let dim = ui('ud_d', 'color');
   const inclR = ui('ud_r', 'nej') === 'ja';
   const isR = function (p) { return /^restaurant$/i.test(p.store || ''); };
   const ef = K.eventFilter(K.filters);
@@ -591,8 +591,16 @@ P.udvMain = function () {
   let pv = ui('ud_p', persp[0][0]);
   if (!persp.some(function (x) { return x[0] === pv; })) pv = persp[0][0];
   if (pv === 'buy' && !inclR) pur = purAll.filter(function (p) { return !isR(p); });
-  const get = K.DIMS[dim].get;
   const ev = function (e) { return { w: e.w, qty: e.qty, price: e.price || 0, ml: 750, loc: '', store: e.store || '' }; };
+  // Giver det valgte kun én kategori (fx filtreret på Hvid og fordelt på Farve), brydes der ned i den logiske underkategori.
+  const distinct = function (d) { const g = K.DIMS[d].get, st = new Set(); pur.forEach(function (p) { st.add(g(ev(p))); }); A.view.forEach(function (i) { st.add(g(i)); }); return st.size; };
+  const SUBDIM = { color: ['grape', 'region', 'producer'], cls: ['grape', 'region', 'producer'], country: ['region', 'appellation', 'producer'], region: ['subregion', 'appellation', 'producer', 'grape'], grape: ['region', 'producer'], producer: ['region', 'grape'], store: ['producer', 'region'] };
+  let autoNote = '';
+  if (dim !== 'total' && SUBDIM[dim] && distinct(dim) <= 1) {
+    const alt = SUBDIM[dim].find(function (d) { return distinct(d) > 1; });
+    if (alt) { autoNote = 'Dine filtre giver kun én ' + K.DIMS[dim].label.toLowerCase() + ', så udviklingen vises fordelt på ' + K.DIMS[alt].label.toLowerCase() + '.'; dim = alt; }
+  }
+  const get = dim === 'total' ? function () { return 'I alt'; } : K.DIMS[dim].get;
   const nowY = new Date().getFullYear();
   // tællinger pr. år og kategori
   const build = function (get) {
@@ -649,6 +657,7 @@ P.udvMain = function () {
     '<label class="inl">Fordel på ' + U.select('ud_d', [['total', 'I alt'], ['color', 'Farve'], ['cls', 'Vintype'], ['grape', 'Drue'], ['country', 'Land'], ['region', 'Region'], ['producer', 'Producent']].concat(db.hasStore ? [['store', 'Forhandler']] : []), dim) + '</label>' +
     '<label class="inl">Vis ' + U.select('ud_n', [['4', 'top 4'], ['6', 'top 6'], ['8', 'top 8'], ['10', 'top 10'], ['12', 'top 12']], String(n)) + '</label>' +
     (pv === 'buy' && purAll.some(isR) ? '<label class="inl">' + U.select('ud_r', [['nej', 'Uden »Restaurant«'], ['ja', 'Med »Restaurant«']], inclR ? 'ja' : 'nej') + '</label>' : '') + '</div>';
+  if (autoNote) h += '<div class="note" style="margin:0 0 14px">' + e(autoNote) + '</div>';
   // 1: antal – én samlet graf, eller én lille graf pr. kategori med hver sin skala
   const series = shown.map(function (k, i) { return { name: nm(k), color: color(k, i), ys: years.map(function (y) { return val(y, k); }) }; });
   const vw = series.length > 1 ? ui('ud_v', 'samlet') : 'samlet';
@@ -661,7 +670,7 @@ P.udvMain = function () {
       }).join('') + '</div>'
     : U.lines(xs, series, { label: 'Antal pr. år', h: series.length > 6 ? 380 : series.length > 4 ? 320 : 260 });
   // 2: andel – som standard pr. vintype, uanset »Fordel på«
-  const adm = dim === 'cls' ? 'valgt' : ui('ud_ad', 'cls');
+  const adm = dim === 'cls' || distinct('cls') <= 1 ? 'valgt' : ui('ud_ad', 'cls');
   let aKeys = allKeys, aVal = val, aCol = color, aNm = nm;
   if (adm === 'cls') {
     const BC = build(K.DIMS.cls.get);
