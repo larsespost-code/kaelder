@@ -60,7 +60,8 @@ const AIT = window.AIT = {
     'Du må KUN vælge vine fra listen, og du skal angive deres ID præcist som i listen. ' +
     'Begrund kort og fagligt på dansk, med udgangspunkt i rettens afgørende elementer (råvare, tilberedning, sauce, syre, fedme, krydring). ' +
     'Påstå ikke specifik vinifikation, fadlagring, modenhed, drikkevindue eller blendprocenter, som ikke fremgår af data; nævn i stedet usikkerheden som forbehold. ' +
-    'Ingen matchprocenter. Vælg 3-5 vine, gerne et klassisk, et alternativt og et mere utraditionelt valg, hvis kælderen rummer dem. ' +
+    'Ingen matchprocenter. Vælg mellem 2 og 5 vine, altid de bedst egnede; antallet afhænger af hvor mange der reelt passer godt (ikke altid 3). Gerne en spredning mellem klassisk, alternativt og utraditionelt, hvis kælderen rummer det. ' +
+      'Krav i ønskerne (fx maks. pris pr. flaske, ingen bestemt drue, type eller region) er absolutte: vælg aldrig en vin, der bryder dem. Prisen pr. flaske står i listen; vine uden pris må kun vælges, hvis der er et prisloft, når du nævner det som forbehold. ' +
     'Hvis kun få eller ingen vine passer, så sig det ærligt og vælg færre.',
     schema: {
   type: 'object',

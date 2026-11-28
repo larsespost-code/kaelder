@@ -30,7 +30,7 @@ U.narrow = function () { return window.innerWidth < 760; };
 U.tipAttr = function (s) { return ' data-tip="' + esc(s) + '"'; };
 
 U.kpis = function (list) {
-  return '<div class="kpis">' + list.map(function (k) {
+  return '<div class="kpis">' + list.filter(Boolean).map(function (k) {
     return '<div class="kpi"' + (k.tip ? U.tipAttr(k.tip) : '') + '><div class="v">' + k.v + '</div><div class="l">' + esc(k.l) + '</div>' + (k.s ? '<div class="s">' + k.s + '</div>' : '') + '</div>';
   }).join('') + '</div>';
 };

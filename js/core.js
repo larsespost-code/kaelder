@@ -256,7 +256,7 @@ K.build = function (tables, extras) {
       const price = K.num(pick(r, ['Price', 'BottleCost', 'Cost'])) || w.price || 0;
       const q = K.num(pick(r, ['Quantity'])) || 1;
       const key = w.id + '|' + size + '|' + loc + '|' + store + '|' + price;
-      if (!groups.has(key)) groups.set(key, { w: w, qty: 0, size: size, ml: K.sizeMl(size), price: price, loc: loc, bin: pick(r, ['Bin']), store: store, pdate: parseDate(pick(r, ['PurchaseDate'])) });
+      if (!groups.has(key)) groups.set(key, { w: w, qty: 0, size: size, ml: K.sizeMl(size), price: price, loc: loc, bin: pick(r, ['Bin']), store: K.storeName(store), pdate: parseDate(pick(r, ['PurchaseDate'])) });
       groups.get(key).qty += q; total += q;
     });
     const listTotal = db.items.reduce(function (s, i) { return s + i.qty; }, 0);
@@ -278,7 +278,7 @@ K.build = function (tables, extras) {
       const w = wineFrom(r); const d = parseDate(pick(r, ['PurchaseDate', 'Date', 'DeliveryDate']));
       if (!w || !d) return;
       db.purchases.push({ w: w, date: d, qty: K.num(pick(r, ['Quantity', 'BottlesPurchased', 'Bottles'])) || 1,
-        price: K.num(pick(r, ['Price', 'BottleCost'])), store: known(pick(r, ['StoreName', 'Store'])), delivered: pick(r, ['Delivered']), rem: pick(r, ['Remaining']) === '' ? null : K.num(pick(r, ['Remaining'])) });
+        price: K.num(pick(r, ['Price', 'BottleCost'])), store: K.storeName(known(pick(r, ['StoreName', 'Store']))), delivered: pick(r, ['Delivered']), rem: pick(r, ['Remaining']) === '' ? null : K.num(pick(r, ['Remaining'])) });
     });
   }
   // Forbrug / afgang
@@ -359,6 +359,14 @@ K.DIMS = {
   priceBand: { label: 'Prisinterval', get: function (i) { return K.priceBand(i.price); }, order: PRICE_BANDS.map(function (b) { return b[2]; }) },
   location: { label: 'Lokation', get: function (i) { return i.loc || 'Ukendt lokation'; }, needs: 'hasLoc' },
   store: { label: 'Forhandler', get: function (i) { return i.store || 'Ukendt forhandler'; }, needs: 'hasStore' }
+};
+/* Forhandlernavne med stort begyndelsesbogstav (CellarTracker gemmer dem som skrevet). */
+const STORE_FIX = { 'maree haute': 'Marée Haute', 'la pangee': 'La Pangée', 'caves carriere': 'Caves Carrière' };
+const SMALL = { les: 1, la: 1, le: 1, de: 1, du: 1, des: 1, et: 1, en: 1, di: 1, del: 1, von: 1, und: 1, im: 1, am: 1, the: 1, of: 1, and: 1 };
+K.storeName = function (v) {
+  v = String(v || '').trim(); if (!v) return '';
+  const f = STORE_FIX[v.toLowerCase()]; if (f) return f;
+  return v.split(/(\s+|-)/).map(function (w, i) { if (!/^[a-zà-ÿ]/.test(w)) return w; if (i > 0 && SMALL[w]) return w; return w.charAt(0).toUpperCase() + w.slice(1); }).join('');
 };
 K.dimName = function (dim, key) { const d = K.DIMS[dim]; return d && d.name ? d.name(key) : key; };
 K.dimsAvailable = function (db) {

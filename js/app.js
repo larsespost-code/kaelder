@@ -5,7 +5,7 @@ const A = window.A = { db: null, all: [], view: [], route: { page: 'overblik' },
 const $ = function (id) { return document.getElementById(id); };
 
 const PAGES = [
-  ['overblik', 'Overblik'], ['samling', 'Samling'], ['udforsk', 'Udforsk'], ['udvikling', 'Udvikling & værdi'], ['lab', 'Cellar Lab'], '-', ['vinkort', 'Vinkort'], ['ai', 'Sommelier']
+  ['overblik', 'Overblik'], ['samling', 'Samling'], ['udforsk', 'Udforsk'], ['udvikling', 'Udvikling & værdi'], ['ai', 'Sommelier'], '-', ['lab', 'Cellar Lab']
 ];
 /* Undersider samlet under én fane: side → [fane, ui-nøgle] */
 const SUB = { geografi: ['udforsk', 'uf'], druer: ['udforsk', 'uf'], producenter: ['udforsk', 'uf'], forhandlere: ['udforsk', 'uf'], vaerdi: ['udvikling', 'udv'], mad: ['ai', 'ai_v'], spoerg: ['ai', 'ai_v'], analyse: ['ai', 'ai_v'], aar: ['ai', 'ai_v'] };
@@ -131,6 +131,10 @@ A.renderNav = function () {
     const on = A.route.page === p[0] || (ps && (ps === p[0] || (SUB[ps] && SUB[ps][0] === p[0])));
     return '<a href="#' + p[0] + '" data-nav="' + p[0] + '" class="' + (on ? 'on' : '') + '">' + p[1] + '</a>';
   }).join('');
+  // den aktive fane rulles ind i topmenuen (vigtigt på telefon, hvor menuen kan rulle sidelæns)
+  const act = $('nav').querySelector('a.on'); const nv = $('nav');
+  if (act && nv.scrollWidth > nv.clientWidth) { const l = act.offsetLeft - (nv.clientWidth - act.offsetWidth) / 2; nv.scrollTo({ left: Math.max(0, l), behavior: A._navSmooth ? 'smooth' : 'auto' }); }
+  A._navSmooth = true;
   document.querySelector('.gear') && document.querySelector('.gear').classList.toggle('on', A.route.page === 'data');
   $('src-line').textContent = A.sourceText();
   const st = A.db ? K.stats(A.all) : null;
@@ -145,10 +149,14 @@ A.render = function () {
   U.resetReg();
   const v = $('view');
   const fn = P[A.route.page] || P.overblik;
+  // bevar tekst, man er i gang med at skrive (fx en ret i Mad og vin), når siden tegnes om
+  v.querySelectorAll('textarea[id],input[type=search][id]').forEach(function (el) { A.drafts[el.id] = el.value; });
   try { v.innerHTML = fn(); } catch (e) { console.error(e); v.innerHTML = '<div class="note bad">Siden kunne ikke vises: ' + K.esc(e.message) + '</div>'; }
+  v.querySelectorAll('textarea[id]').forEach(function (el) { if (!el.value && A.drafts[el.id]) el.value = A.drafts[el.id]; });
   A.renderNav();
   if (P.after) P.after();
 };
+A.drafts = {};
 
 /* ---------------------------------------------------------------- filterlinje */
 
@@ -416,7 +424,7 @@ A.aiTask = function (task, question, payload) {
 /* ---------------------------------------------------------------- hændelser */
 
 document.addEventListener('click', function (e) {
-  const t = e.target.closest('[data-curtog],[data-nav],[data-fpop],[data-popapply],[data-popclear],[data-unf],[data-seg],[data-wine],[data-reg],[data-dim],[data-act],[data-wlreg],[data-csvreg],[data-weekend]');
+  const t = e.target.closest('[data-store],[data-curtog],[data-nav],[data-fpop],[data-popapply],[data-popclear],[data-unf],[data-seg],[data-wine],[data-reg],[data-dim],[data-act],[data-wlreg],[data-csvreg],[data-weekend]');
   if (!t) { if (!e.target.closest('#pop')) A.closePop(); return; }
   const d = t.dataset;
   if (d.nav) { e.preventDefault(); A.closeDrawer(); A.go(d.nav); return; }
@@ -424,6 +432,7 @@ document.addEventListener('click', function (e) {
   if (d.popapply) { A.applyPop(d.popapply); return; }
   if (d.popclear) { A.clearFilter(d.popclear); return; }
   if (d.unf) { A.clearFilter(d.unf); return; }
+  if (d.store) { P.showStore(d.store); return; }
   if (t.closest && t.closest('[data-curtog]')) { K.saveSettings({ currency: K.settings().currency === 'DKK' ? 'EUR' : 'DKK' }); A.refresh(); return; }
   if (d.seg) { if (d.seg === 'popmode') { A.popMode = d.val; t.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === t); }); return; } if (d.seg === 'cur') { K.saveSettings({ currency: d.val }); A.refresh(); return; } A.ui[d.seg] = d.val; A.render(); return; }
   if (d.weekend) { const wk = K.settings().weekendLocations || []; K.filters.dims.location = { mode: 'in', vals: new Set(wk) }; K.filters.dims.color = { mode: 'in', vals: new Set(['Rød']) }; A.refresh(); return; }
