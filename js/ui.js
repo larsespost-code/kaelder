@@ -5,7 +5,7 @@ const U = window.U = {};
 const esc = K.esc;
 
 /* Registrér et udsnit af flasker, så et klik kan vise præcis dem. */
-U._reg = []; U.reg = function (items, title) { U._reg.push({ items: items, title: title }); return U._reg.length - 1; };
+U._reg = []; U.reg = function (items, title, sort) { U._reg.push({ items: items, title: title, sort: sort }); return U._reg.length - 1; };
 U.resetReg = function () { U._reg = []; };
 
 const PALETTE = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s7', '--s8', '--s9', '--s10', '--s11', '--s12'];
@@ -31,7 +31,7 @@ U.tipAttr = function (s) { return ' data-tip="' + esc(s) + '"'; };
 
 U.kpis = function (list) {
   return '<div class="kpis">' + list.filter(Boolean).map(function (k) {
-    return '<div class="kpi"' + (k.tip ? U.tipAttr(k.tip) : '') + '><div class="v">' + k.v + '</div><div class="l">' + esc(k.l) + '</div>' + (k.s ? '<div class="s">' + k.s + '</div>' : '') + '</div>';
+    return '<div class="kpi' + (k.reg !== undefined ? ' click' : '') + '"' + (k.reg !== undefined ? ' data-reg="' + k.reg + '" role="button" tabindex="0"' : '') + (k.tip ? U.tipAttr(k.tip) : '') + '><div class="v">' + k.v + '</div><div class="l">' + esc(k.l) + '</div>' + (k.s ? '<div class="s">' + k.s + '</div>' : '') + '</div>';
   }).join('') + '</div>';
 };
 

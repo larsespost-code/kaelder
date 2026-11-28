@@ -35,8 +35,8 @@ P.overblik = function () {
   const m = ui('ov_m', 'bottles');
   let h = head('Overblik', filterNote(), '<button class="btn" data-nav="vinkort">Vinkort</button><button class="btn" data-nav="mad">Mad og vin</button>') + notice();
   h += U.kpis([
-    { v: K.n0(s.bottles), l: 'Flasker', s: K.n1(s.bottles / (s.wines || 1)) + ' pr. vin' },
-    { v: K.n0(s.wines), l: 'Unikke vine', s: K.n0(s.cuvees) + ' cuvéer på tværs af årgange', tip: 'En vin er én vin i én årgang. Cuvéer samler samme vin på tværs af årgange.' },
+    { v: K.n0(s.bottles), l: 'Flasker', s: K.n1(s.bottles / (s.wines || 1)) + ' pr. vin', reg: U.reg(it, 'Alle flasker', 'producer') },
+    { v: K.n0(s.wines), l: 'Unikke vine', s: K.n0(s.cuvees) + ' cuvéer på tværs af årgange', reg: U.reg(it, 'Alle vine', 'producer'), tip: 'En vin er én vin i én årgang. Cuvéer samler samme vin på tværs af årgange.' },
   ]);
   h += '<div class="section" style="margin-top:14px">' + panel('Vintype', U.stack(it, 'cls'), { def: 'Mousserende og hedvin tælles kun her, ikke også som hvid eller rosé. Klik for at åbne en profil.' }) + '</div>';
   h += '<div class="grid g3 section" style="margin-top:18px">' +
@@ -106,15 +106,16 @@ P.samlingFlat = function (it, sort, rev) {
   const pName = function (o) { return K.fold(o.w.producerRaw + ' ' + o.w.label); };
   const vint = function (o) { return o.w.nv ? 0 : o.w.vintage; };
   const clsIx = function (o) { const i = K.CLASS_ORDER.indexOf(o.w.cls); return i < 0 ? 99 : i; };
-  const cmp = {
+  const cmps = {
     producer: function (a, b) { return pName(a) < pName(b) ? -1 : pName(a) > pName(b) ? 1 : vint(a) - vint(b); },
-    cls: function (a, b) { return clsIx(a) - clsIx(b) || cmp.producer(a, b); },
-    loc: function (a, b) { return mainLoc(a).localeCompare(mainLoc(b), 'da') || cmp.producer(a, b); },
-    country: function (a, b) { return a.w.countryDa.localeCompare(b.w.countryDa, 'da') || cmp.producer(a, b); },
-    value: function (a, b) { return b.val - a.val || cmp.producer(a, b); },
-    qty: function (a, b) { return b.qty - a.qty || cmp.producer(a, b); },
-    vintage: function (a, b) { return vint(b) - vint(a) || cmp.producer(a, b); }
-  }[sort] || function (a, b) { return 0; };
+    cls: function (a, b) { return clsIx(a) - clsIx(b) || cmps.producer(a, b); },
+    loc: function (a, b) { return mainLoc(a).localeCompare(mainLoc(b), 'da') || cmps.producer(a, b); },
+    country: function (a, b) { return a.w.countryDa.localeCompare(b.w.countryDa, 'da') || cmps.producer(a, b); },
+    value: function (a, b) { return b.val - a.val || cmps.producer(a, b); },
+    qty: function (a, b) { return b.qty - a.qty || cmps.producer(a, b); },
+    vintage: function (a, b) { return vint(b) - vint(a) || cmps.producer(a, b); }
+  };
+  const cmp = cmps[sort] || cmps.producer;
   list.sort(cmp); if (rev) list.reverse();
   const grp = { cls: function (o) { return o.w.cls; }, loc: mainLoc, country: function (o) { return o.w.countryDa; } }[sort];
   const tq = list.reduce(function (a, o) { return a + o.qty; }, 0);
@@ -154,12 +155,12 @@ P.profil = function () {
   if (!it.length) return h + noData();
   const s = K.stats(it), tot = K.sum(A.view), totAll = K.sum(A.all);
   h += U.kpis([
-    { v: K.n0(s.bottles), l: 'Flasker', s: K.pct(s.bottles / tot) + ' af udsnittet' + (tot !== totAll ? ' · ' + K.pct(s.bottles / totAll) + ' af alt' : '') },
-    { v: K.n0(s.wines), l: 'Unikke vine', s: K.n0(s.cuvees) + ' cuvéer' },
-    s.producers > 1 ? { v: K.n0(s.producers), l: 'Producenter' } : null,
-    { v: K.money(s.value), l: 'Registreret værdi', s: K.pct(K.value(it) / (K.value(A.view) || 1)) + ' af udsnittets værdi' },
-    { v: s.avg ? K.money(s.avg) : '–', l: 'Gns. pris pr. flaske', s: 'median ' + (s.median ? K.money(s.median) : '–') + ' · pris kendt for ' + s.priced + ' fl.' },
-    { v: s.vintages ? K.n0(s.vintages) : '–', l: 'Årgange', s: P.vintRange(it) }
+    { v: K.n0(s.bottles), l: 'Flasker', s: K.pct(s.bottles / tot) + ' af udsnittet' + (tot !== totAll ? ' · ' + K.pct(s.bottles / totAll) + ' af alt' : ''), reg: U.reg(it, name, 'producer') },
+    { v: K.n0(s.wines), l: 'Unikke vine', s: K.n0(s.cuvees) + ' cuvéer', reg: U.reg(it, name + ': vine', 'producer') },
+    s.producers > 1 ? { v: K.n0(s.producers), l: 'Producenter', reg: U.reg(it, name + ': producenter', 'producer') } : null,
+    { v: K.money(s.value), l: 'Registreret værdi', s: K.pct(K.value(it) / (K.value(A.view) || 1)) + ' af udsnittets værdi', reg: U.reg(it, name + ': efter værdi', 'value') },
+    { v: s.avg ? K.money(s.avg) : '–', l: 'Gns. pris pr. flaske', s: 'median ' + (s.median ? K.money(s.median) : '–') + ' · pris kendt for ' + s.priced + ' fl.', reg: U.reg(it.filter(function (i) { return i.price > 0; }), name + ': efter værdi', 'value') },
+    { v: s.vintages ? K.n0(s.vintages) : '–', l: 'Årgange', s: P.vintRange(it), reg: U.reg(it, name + ': efter årgang', 'vintage') }
   ]);
   const m = ui('pf_m', 'bottles');
   const geoDim = { country: 'region', region: 'appellation', subregion: 'appellation', appellation: 'producer', vineyard: 'producer' }[dim];
@@ -531,9 +532,9 @@ P.vaerdi = function () {
   if (!it.length) return h + noData();
   const s = K.stats(it);
   h += U.kpis([
-    { v: K.money(s.value), l: 'Indkøbsværdi i alt', s: 'antal × registreret pris' },
-    { v: K.n0(s.priced) + ' / ' + K.n0(s.zero), l: 'Flasker med / uden pris', s: s.zero ? 'uden pris tæller ikke med' : '' },
-    { v: s.avg ? K.money(s.avg) : '–', l: 'Gns. pris pr. flaske', s: 'kun flasker med pris' }
+    { v: K.money(s.value), l: 'Indkøbsværdi i alt', s: 'antal × registreret pris', reg: U.reg(it, 'Vine efter værdi', 'value') },
+    { v: K.n0(s.priced) + ' / ' + K.n0(s.zero), l: 'Flasker med / uden pris', s: s.zero ? 'uden pris tæller ikke med' : '', reg: U.reg(it.filter(function (i) { return !(i.price > 0); }), 'Flasker uden pris', 'producer') },
+    { v: s.avg ? K.money(s.avg) : '–', l: 'Gns. pris pr. flaske', s: 'kun flasker med pris', reg: U.reg(it.filter(function (i) { return i.price > 0; }), 'Vine efter værdi', 'value') }
   ]);
   const dim = ui('va_d', 'producer'), m = ui('va_m', 'value');
   h += '<div class="grid g2 section">' + panel('Hvad pengene er brugt på', U.bars(it, dim, { measure: m, top: 15 }), { tools: U.select('va_d', [['producer', 'Producent'], ['region', 'Region'], ['country', 'Land'], ['grape', 'Drue'], ['cls', 'Vintype'], ['vintage', 'Årgang']].concat(A.db.hasLoc ? [['location', 'Lokation']] : []), dim) + U.measureSeg('va_m', m, ['value', 'bottles', 'avgPrice']) }) +
@@ -1426,7 +1427,7 @@ P.askResult = function (q, idx) {
   if (noData) h += '<div class="note warn">' + noData + '</div>';
   else if (!items.length) h += '<div class="empty">Ingen flasker matcher.</div>';
   else {
-    h += U.kpis([{ v: K.n0(st.bottles), l: basis === 'koeb' ? 'Købte flasker' : basis === 'forbrug' ? 'Drukket' : 'Flasker' }, { v: K.n0(st.wines), l: 'Forskellige vine' }, { v: K.money(st.value), l: basis === 'beholdning' ? 'Indkøbsværdi' : 'Værdi' }, { v: st.avg ? K.money(st.avg) : '–', l: 'Gns. pris' }]);
+    h += U.kpis([{ v: K.n0(st.bottles), l: basis === 'koeb' ? 'Købte flasker' : basis === 'forbrug' ? 'Drukket' : 'Flasker', reg: U.reg(items, out.title || 'Svar', 'producer') }, { v: K.n0(st.wines), l: 'Forskellige vine', reg: U.reg(items, out.title || 'Svar', 'producer') }, { v: K.money(st.value), l: basis === 'beholdning' ? 'Indkøbsværdi' : 'Værdi', reg: U.reg(items, out.title || 'Svar', 'value') }, { v: st.avg ? K.money(st.avg) : '–', l: 'Gns. pris', reg: U.reg(items, out.title || 'Svar', 'value') }]);
     if (R.perYear && R.perYear.length > 1) h += '<div style="margin-top:16px"><div class="eyebrow" style="margin-bottom:6px">År for år' + (basis === 'koeb' ? ' (købte flasker)' : ' (flasker drukket)') + '</div>' +
       U.columns(R.perYear.map(function (y) { return { label: "'" + String(y.aar).slice(2) + (y.ufuldstaendigt ? '*' : ''), v: y.flasker, tip: y.aar + ': ' + y.flasker + ' fl. · ' + y.andel_pct + ' % af alle' + (y.gns_pris_eur ? ' · gns. ' + K.money(y.gns_pris_eur) : ''), color: y.i_perioden ? 'var(--accent)' : 'var(--accent-2)' }; }), { h: 160, label: 'År for år' }) +
       '<div class="faint" style="font-size:.78rem">Mørke søjler er den spurgte periode.' + (R.perYear.some(function (y) { return y.ufuldstaendigt; }) ? ' * = år til dato.' : '') + '</div></div>';

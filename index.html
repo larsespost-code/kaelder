@@ -124,6 +124,9 @@ label.inl{display:inline-flex;gap:6px;align-items:center;font-size:15px}
 
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:14px}
 @media (max-width:560px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.kpis .kpi{padding:14px}.kpis .kpi .v{font-size:24px}}
+.kpi.click{cursor:pointer;transition:border-color .15s}
+.kpi.click:hover{border-color:#1F2A37}
+.kpi.click .l::after{content:' ›';color:var(--ink-3)}
 .kpi{background:var(--card);border:1px solid rgba(31,42,55,.16);border-radius:var(--r);padding:18px 18px 16px;min-width:0;text-align:left}
 .kpi .v{font-family:var(--f-display);font-weight:900;font-stretch:112%;font-size:clamp(28px,3.1vw,42px);letter-spacing:-.05em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;margin-top:10px;order:2}
 .kpi{display:flex;flex-direction:column}
@@ -330,10 +333,10 @@ table.sl .sm{display:none}
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" aria-modal="true" role="dialog"><button class="x" id="drawer-x" aria-label="Luk">×</button><div id="drawer-body"></div></aside>
 <div class="pop" id="pop"></div>
-<script src="js/core.js?v=202611281954"></script>
-<script src="js/ui.js?v=202611281954"></script>
-<script src="js/ai.js?v=202611281954"></script>
-<script src="js/pages.js?v=202611281954"></script>
-<script src="js/app.js?v=202611281954"></script>
+<script src="js/core.js?v=202611282031"></script>
+<script src="js/ui.js?v=202611282031"></script>
+<script src="js/ai.js?v=202611282031"></script>
+<script src="js/pages.js?v=202611282031"></script>
+<script src="js/app.js?v=202611282031"></script>
 </body>
 </html>

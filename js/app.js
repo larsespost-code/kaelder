@@ -292,7 +292,7 @@ A.showItems = function (reg) {
   A.drawer('<div class="eyebrow">Udsnit</div><h2 style="margin:4px 0 10px">' + K.esc(r.title || 'Vine') + '</h2>' +
     '<p class="muted" style="margin:0 0 14px">' + K.n0(st.bottles) + ' fl. · ' + K.n0(st.wines) + ' vine · ' + K.money(st.value) + (st.zero ? ' · ' + st.zero + ' fl. uden pris' : '') + '</p>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn sm" data-wlreg="' + reg + '">Lav vinkort af udsnittet</button><button class="btn sm" data-csvreg="' + reg + '">Hent som CSV</button></div>' +
-    U.wineTable(r.items));
+    (P.samlingFlat ? P.samlingFlat(r.items, r.sort || 'producer', false) : U.wineTable(r.items)));
 };
 A.showWine = function (id) {
   const w = A.db.wines.get(id); if (!w) return;
