@@ -1609,6 +1609,32 @@ P.anaCompute = function () {
   const stock = K.sum(A.view);
   return { per: per, wd: wd, mB: mB, mD: mD, rate: rate, stock: stock, held: held, hasCon: con.length > 0, pur: pur, con: con };
 };
+/* Sæsonen: en drejeknap til månederne (året er cyklisk), og hvad du køber og drikker i den valgte måned */
+P.seasonDial = function (R) {
+  const MN = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'];
+  const q = function (l) { return l.reduce(function (a, x) { return a + x.qty; }, 0); };
+  const conAll = R.con, purAll = R.pur;
+  const allShare = {}; const ct = q(conAll) || 1; conAll.forEach(function (c) { allShare[c.w.cls] = (allShare[c.w.cls] || 0) + c.qty / ct; });
+  const years = Math.max(1, new Set(conAll.map(function (c) { return c.date.getFullYear(); })).size);
+  const cur = +ui('sd_m', new Date().getMonth());
+  const frames = MN.map(function (name, m) {
+    const c = conAll.filter(function (x) { return x.date.getMonth() === m; }), p = purAll.filter(function (x) { return x.date.getMonth() === m; });
+    const cq = q(c) || 0;
+    const share = {}; c.forEach(function (x) { share[x.w.cls] = (share[x.w.cls] || 0) + x.qty / (cq || 1); });
+    const over = Object.keys(share).filter(function (k) { return cq >= 8 && share[k] > 0.06; }).map(function (k) { return { k: k, d: share[k] - (allShare[k] || 0), s: share[k] }; }).sort(function (a, b) { return b.d - a.d; })[0];
+    const ci = c.map(evItem);
+    const top = Array.from(K.group(ci, function (i) { return i.w.id; }).values()).sort(function (a, b) { return K.sum(b) - K.sum(a); }).slice(0, 3);
+    return '<div data-frame="' + m + '"' + (m === cur ? '' : ' hidden') + '>' +
+      '<h3 style="margin:0 0 6px;font-size:22px;text-transform:none;letter-spacing:0">' + name[0].toUpperCase() + name.slice(1) + '</h3>' +
+      '<p style="margin:0 0 12px">I snit drikker du <b>' + K.n1(cq / years) + '</b> og køber <b>' + K.n1(q(p) / Math.max(1, new Set(purAll.map(function (x) { return x.date.getFullYear(); })).size)) + '</b> flasker i ' + name + '.' +
+      (over && over.d > 0.04 ? ' Det er måneden for <b>' + e(over.k.toLowerCase()) + '</b>: ' + K.n0(100 * over.s) + ' % af det, du drikker, mod ' + K.n0(100 * (allShare[over.k] || 0)) + ' % over hele året.' : '') + '</p>' +
+      (ci.length ? '<div class="eyebrow" style="margin:0 0 4px">Det drikker du i ' + name + '</div>' + U.stack(ci, 'cls') : '<div class="empty">Intet drukket i ' + name + ' endnu.</div>') +
+      (top.length ? '<div class="eyebrow" style="margin:12px 0 4px">Mest drukket</div><div style="display:grid;gap:4px">' + top.map(function (l) { const w = l[0].w; return '<button type="button" class="link" style="text-align:left" data-wine="' + e(w.id) + '"><b>' + e(w.producerRaw) + '</b> ' + e(w.label) + ' <span class="faint">· ' + K.sum(l) + ' fl.</span></button>'; }).join('') + '</div>' : '') +
+      '</div>';
+  }).join('');
+  return panel('Sæsonen', '<div class="season"><div class="dial" data-dial="sd_m" data-n="12" data-v="' + cur + '" role="slider" tabindex="0" aria-label="Vælg måned" aria-valuemin="0" aria-valuemax="11" aria-valuenow="' + cur + '">' + U.dialSvg(12, cur, ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']) + '</div>' +
+    '<div data-frames-of="sd_m" style="min-width:0">' + frames + '</div></div>', { def: 'Drej knappen rundt for at vælge måned. Året er en cirkel, så du kan dreje direkte fra december til januar.' });
+};
 P.analyse = function () {
   let h = head('Analyse', 'Tendenser i hvordan du køber og drikker, beregnet på dine data. ' + filterNote());
   if (!A.db.hasPurchases) return h + '<div class="note">Analysen kræver købshistorikken fra CellarTracker (Purchase), og gerne forbrug (Consumed).</div>';
@@ -1653,12 +1679,13 @@ P.analyse = function () {
   const bm = R.mB.indexOf(Math.max.apply(null, R.mB));
   const dm = R.mD.indexOf(Math.max.apply(null, R.mD));
   const MN = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'];
-  cards.push(card('Årshjulet', 'Du køber mest i ' + MN[bm] + (R.hasCon ? ' og drikker mest i ' + MN[dm] : '') + '.',
-    U.wheel([{ name: 'Købt', color: 'var(--accent)', ys: R.mB }].concat(R.hasCon ? [{ name: 'Drukket', color: '#7B2433', ys: R.mD }] : []), { label: 'Årshjul', center: 'alle år' }), 'Flasker pr. måned, alle år. Året er en cirkel, så december ligger ved siden af januar. Tryk på en måned for tallene.'));
+  cards.push(card('Hvornår køber og drikker du?', 'Du køber mest i ' + MN[bm] + (R.hasCon ? ' og drikker mest i ' + MN[dm] : '') + '.',
+    U.lines(mn, [{ name: 'Købt', color: 'var(--accent)', ys: R.mB }].concat(R.hasCon ? [{ name: 'Drukket', color: '#7B2433', ys: R.mD }] : []), { h: 220, label: 'Måneder' }), 'Flasker pr. måned, alle år lagt sammen.'));
   const rp = last(function (r) { return r.repeat; }), rp0 = first(function (r) { return r.repeat; });
   cards.push(card('Nye eller kendte producenter?', rp ? 'I ' + rp.y + ' gik ' + K.n0(rp.repeat) + ' % af købene til producenter, du har købt før' + (rp0 && rp0.y !== rp.y ? ' (' + K.n0(rp0.repeat) + ' % i ' + rp0.y + ')' : '') + '.' : '',
     L([{ name: 'Genkøb', color: 'var(--accent)', ys: per.map(function (r) { return r.bought >= 5 ? r1(r.repeat) : null; }) }], { fmt: function (v) { return K.n0(v) + ' %'; }, label: 'Genkøb' }), 'Andel af årets købte flasker fra producenter, du havde købt før det år.'));
   h += '<div class="grid g2 section" style="margin-top:14px">' + cards.join('') + '</div>';
+  if (R.hasCon) h += '<div class="section">' + P.seasonDial(R) + '</div>';
   // AI-dybdeanalyse med temaer
   const themes = [['samlet', 'Samlet'], ['kob', 'Køb og drukket'], ['pris', 'Pris og værdi'], ['prod', 'Producenter og forhandlere'], ['stil', 'Stil og druer'], ['fremtid', 'Kælderens fremtid']];
   const th = ui('ana_t', 'samlet');

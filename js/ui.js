@@ -50,30 +50,18 @@ U.chips = function (name, options, current) {
     return '<button type="button" class="fbtn' + (on ? ' loc' : '') + '" data-seg="' + esc(name) + '" data-val="' + esc(o[0]) + '" aria-pressed="' + on + '">' + esc(o[1]) + '</button>';
   }).join('') + '</div>';
 };
-/* årshjul: 12 måneder rundt om en cirkel, fordi året er cyklisk (december ligger ved siden af januar) */
-U.wheel = function (series, opts) {
-  opts = opts || {};
-  const S = 300, c = S / 2, r0 = 38, r1 = c - 34;
-  const mx = Math.max.apply(null, [].concat.apply([], series.map(function (s) { return s.ys; })).concat([1]));
-  const mn = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
-  const pt = function (r, a) { return [c + r * Math.sin(a), c - r * Math.cos(a)]; };
-  let g = '';
-  [0.5, 1].forEach(function (f) { g += '<circle cx="' + c + '" cy="' + c + '" r="' + (r0 + (r1 - r0) * f) + '" fill="none" stroke="rgba(31,42,55,.1)"/>'; });
-  for (let m = 0; m < 12; m++) {
-    const a0 = (m / 12) * 2 * Math.PI, a1 = ((m + 1) / 12) * 2 * Math.PI, am = (a0 + a1) / 2;
-    series.forEach(function (se, si) {
-      const n = series.length, w = (a1 - a0) / n, pad = 0.04;
-      const b0 = a0 + w * si + pad, b1 = a0 + w * (si + 1) - pad;
-      const r = r0 + (r1 - r0) * Math.sqrt(se.ys[m] / mx);
-      const p0 = pt(r0, b0), p1 = pt(r, b0), p2 = pt(r, b1), p3 = pt(r0, b1);
-      g += '<path d="M' + p0 + 'L' + p1 + 'A' + r + ',' + r + ' 0 0 1 ' + p2 + 'L' + p3 + 'A' + r0 + ',' + r0 + ' 0 0 0 ' + p0 + 'Z" fill="' + se.color + '"' + U.tipAttr(mn[m] + ': ' + series.map(function (x) { return x.name.toLowerCase() + ' ' + x.ys[m] + ' fl.'; }).join(', ')) + '/>';
-    });
-    const lp = pt(r1 + 18, am);
-    g += '<text x="' + lp[0].toFixed(1) + '" y="' + (lp[1] + 4).toFixed(1) + '" text-anchor="middle" font-size="11" fill="var(--ink-2)">' + mn[m] + '</text>';
+/* drejeknap: en ring med n trin og en knop, man trækker rundt */
+U.dialSvg = function (n, v, labels) {
+  const S = 220, c = S / 2, R = 78;
+  let g = '<circle cx="' + c + '" cy="' + c + '" r="' + R + '" fill="none" stroke="var(--line)" stroke-width="14"/>';
+  for (let i = 0; i < n; i++) {
+    const a = (i + 0.5) / n * 2 * Math.PI, x = c + (R + 26) * Math.sin(a), y = c - (R + 26) * Math.cos(a);
+    g += '<text x="' + x.toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="middle" font-size="12" class="dl" data-i="' + i + '">' + esc(labels[i]) + '</text>';
   }
-  g += '<text x="' + c + '" y="' + (c + 4) + '" text-anchor="middle" font-size="11" fill="var(--ink-3)">' + esc(opts.center || '') + '</text>';
-  return '<div class="wheel"><svg viewBox="0 0 ' + S + ' ' + S + '" width="100%" style="max-width:340px;display:block;margin:0 auto" role="img" aria-label="' + esc(opts.label || 'Årshjul') + '">' + g + '</svg>' +
-    '<div class="legend" style="justify-content:center">' + series.map(function (se) { return '<span><span class="sw" style="background:' + se.color + '"></span>' + esc(se.name) + '</span>'; }).join('') + '</div></div>';
+  g += '<path class="darc" fill="none" stroke="#1F2A37" stroke-width="14" stroke-linecap="round"/>';
+  g += '<circle class="dknob" r="13" fill="#fff" stroke="#1F2A37" stroke-width="3"/>';
+  g += '<text class="dval" x="' + c + '" y="' + (c + 7) + '" text-anchor="middle" font-size="22" font-weight="800"></text>';
+  return '<svg viewBox="0 0 ' + S + ' ' + S + '" width="100%" style="max-width:260px;display:block;margin:0 auto;touch-action:none;cursor:grab">' + g + '</svg>';
 };
 U.seg = function (name, options, current) {
   return '<div class="seg" role="group">' + options.map(function (o) {

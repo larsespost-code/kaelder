@@ -142,6 +142,10 @@ label.inl{display:inline-flex;gap:6px;align-items:center;font-size:15px}
 .chiprow{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;margin-bottom:6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .chiprow::-webkit-scrollbar{display:none}
 .chiprow .fbtn{flex:none}
+.season{display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:760px){.season{grid-template-columns:1fr}}
+.dial{outline:none}
+.dial:focus-visible svg{filter:drop-shadow(0 0 0 2px var(--accent))}
 .ysl{display:flex;align-items:center;gap:12px;margin:0 0 12px;min-width:0;flex:1;max-width:520px}
 .ysl input[type=range]{flex:1;min-width:0;accent-color:#1F2A37;height:28px;touch-action:none}
 .ysl output{font-family:var(--f-display);font-weight:800;font-size:22px;min-width:3.2em;text-align:right}
@@ -355,10 +359,10 @@ table.sl .sm{display:none}
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" aria-modal="true" role="dialog"><button class="x" id="drawer-x" aria-label="Luk">×</button><div id="drawer-body"></div></aside>
 <div class="pop" id="pop"></div>
-<script src="js/core.js?v=202611282309"></script>
-<script src="js/ui.js?v=202611282309"></script>
-<script src="js/ai.js?v=202611282309"></script>
-<script src="js/pages.js?v=202611282309"></script>
-<script src="js/app.js?v=202611282309"></script>
+<script src="js/core.js?v=202611282317"></script>
+<script src="js/ui.js?v=202611282317"></script>
+<script src="js/ai.js?v=202611282317"></script>
+<script src="js/pages.js?v=202611282317"></script>
+<script src="js/app.js?v=202611282317"></script>
 </body>
 </html>

@@ -153,6 +153,7 @@ A.render = function () {
   v.querySelectorAll('textarea[id],input[type=search][id]').forEach(function (el) { A.drafts[el.id] = el.value; });
   try { v.innerHTML = fn(); } catch (e) { console.error(e); v.innerHTML = '<div class="note bad">Siden kunne ikke vises: ' + K.esc(e.message) + '</div>'; }
   v.querySelectorAll('textarea[id]').forEach(function (el) { if (!el.value && A.drafts[el.id]) el.value = A.drafts[el.id]; });
+  if (A.paintDials) A.paintDials();
   A.renderNav();
   if (P.after) P.after();
 };
@@ -502,6 +503,49 @@ A.range2Update = function (box) {
 document.addEventListener('input', function (e) { const box = e.target.closest && e.target.closest('.r2'); if (box) A.range2Update(box); });
 document.addEventListener('change', function (e) { if (e.target.id === 'fv-nv' || e.target.id === 'fp-z') { const box = document.querySelector('#pop .r2'); if (box) A.range2Update(box); } });
 
+/* ---------------------------------------------------------------- drejeknap */
+(function () {
+  const S = 220, c = S / 2, R = 78;
+  const paint = function (el) {
+    const n = +el.dataset.n, v = +el.dataset.v, svg = el.querySelector('svg');
+    const a = (v + 0.5) / n * 2 * Math.PI, x = c + R * Math.sin(a), y = c - R * Math.cos(a);
+    const k = svg.querySelector('.dknob'); k.setAttribute('cx', x.toFixed(1)); k.setAttribute('cy', y.toFixed(1));
+    const a0 = 0.02, sx = c + R * Math.sin(a0), sy = c - R * Math.cos(a0);
+    svg.querySelector('.darc').setAttribute('d', 'M' + sx.toFixed(1) + ',' + sy.toFixed(1) + ' A' + R + ',' + R + ' 0 ' + (a > Math.PI ? 1 : 0) + ' 1 ' + x.toFixed(1) + ',' + y.toFixed(1));
+    svg.querySelectorAll('.dl').forEach(function (t) { t.style.fontWeight = +t.dataset.i === v ? '800' : '400'; t.style.fill = +t.dataset.i === v ? 'var(--ink)' : 'var(--ink-3)'; });
+    svg.querySelector('.dval').textContent = svg.querySelectorAll('.dl')[v].textContent;
+    el.setAttribute('aria-valuenow', v);
+    const key = el.dataset.dial; A.ui[key] = v;
+    const fr = document.querySelector('[data-frames-of="' + key + '"]');
+    if (fr) fr.querySelectorAll('[data-frame]').forEach(function (f) { f.hidden = +f.dataset.frame !== v; });
+  };
+  const fromPoint = function (el, px, py) {
+    const b = el.querySelector('svg').getBoundingClientRect(), k = S / b.width;
+    const x = (px - b.left) * k - c, y = (py - b.top) * k - c;
+    let a = Math.atan2(x, -y); if (a < 0) a += 2 * Math.PI;
+    return Math.floor(a / (2 * Math.PI) * +el.dataset.n) % +el.dataset.n;
+  };
+  let drag = null;
+  document.addEventListener('pointerdown', function (e) {
+    const el = e.target.closest && e.target.closest('[data-dial]'); if (!el) return;
+    drag = el; el.setPointerCapture && el.setPointerCapture(e.pointerId);
+    const v = fromPoint(el, e.clientX, e.clientY); if (v !== +el.dataset.v) { el.dataset.v = v; paint(el); }
+    e.preventDefault();
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!drag) return; const v = fromPoint(drag, e.clientX, e.clientY);
+    if (v !== +drag.dataset.v) { drag.dataset.v = v; paint(drag); if (navigator.vibrate) navigator.vibrate(4); }
+  });
+  document.addEventListener('pointerup', function () { drag = null; });
+  document.addEventListener('pointercancel', function () { drag = null; });
+  document.addEventListener('keydown', function (e) {
+    const el = e.target.closest && e.target.closest('[data-dial]'); if (!el) return;
+    const n = +el.dataset.n, d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
+    if (!d) return; e.preventDefault(); el.dataset.v = (+el.dataset.v + d + n) % n; paint(el);
+  });
+  A.paintDials = function () { document.querySelectorAll('[data-dial]').forEach(paint); };
+})();
+
 /* ---------------------------------------------------------------- årsslider */
 (function () {
   const show = function (inp) {
@@ -532,7 +576,7 @@ document.addEventListener('change', function (e) { if (e.target.id === 'fv-nv' |
 
 /* ---------------------------------------------------------------- swipe mellem fanerne (som i Blindervenner-dashboardet) */
 (function () {
-  const NO = '.chart,.hml,input,select,textarea,.seg,.toolbar,.chips,.drawer,#pop,.ysl,.wheel';
+  const NO = '.chart,.hml,input,select,textarea,.seg,.toolbar,.chips,.drawer,#pop,.ysl,.dial';
   // tabeller og lister blokerer kun swipe, hvis de faktisk kan rulle sidelæns
   P.swipeBlocked = function (t) {
     if (t.closest(NO)) return true;
