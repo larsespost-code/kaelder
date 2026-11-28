@@ -84,9 +84,9 @@ Funktionerne kan køre på **Gemini (gratis)** eller **Claude (betalt)**. Dashbo
 2. Tilføj scriptegenskaben `GEMINI_API_KEY` i dit Apps Script-projekt.
 3. Genindlæs dashboardet.
 
-Standardmodellen er `gemini-flash-latest`, som Google løbende peger på den nyeste Flash-model. Den kan ændres med scriptegenskaben `GEMINI_MODEL`.
+Standardmodellen er `gemini-flash-lite-latest`. Den svarer hurtigt og har en stor gratiskvote (i efteråret 2026 omkring 500 forespørgsler om dagen). Den kraftigere `gemini-flash-latest` hang uden svar, når den blev kaldt fra Apps Script, og har desuden kun omkring 20 gratis forespørgsler om dagen. Modellen kan ændres med scriptegenskaben `GEMINI_MODEL`; kør `testGeminiTrin` fra editoren for at se, hvilke modeller der svarer.
 
-Gratiskvoten til Flash er lille (i efteråret 2026 omkring 20 forespørgsler om dagen; Google offentliggør ikke tallene og har ændret dem flere gange). Når den er brugt, skifter scriptet automatisk til reservemodellen `gemini-flash-lite-latest`, som har en langt større kvote (omkring 500 om dagen), og dashboardet viser en lille note om det. En brugt dagskvote huskes til Googles nulstilling (midnat i Californien, dvs. kl. 9 dansk tid), så der ikke spildes forsøg. Reservemodellen kan ændres med `GEMINI_FALLBACK_MODEL`, eller slås fra med værdien `none`. Dine aktuelle grænser kan ses i AI Studio under Rate limits.
+Er dagskvoten brugt, skifter scriptet automatisk til reservemodellen `gemini-2.5-flash-lite`, og dashboardet viser en lille note om det. En brugt dagskvote huskes til Googles nulstilling (midnat i Californien, dvs. kl. 9 dansk tid). Reservemodellen kan ændres med `GEMINI_FALLBACK_MODEL` eller slås fra med `none`. Dine aktuelle grænser kan ses i AI Studio under Rate limits.
 
 Vær opmærksom på:
 

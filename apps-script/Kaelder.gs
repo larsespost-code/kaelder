@@ -38,8 +38,9 @@ const CT_URL = 'https://www.cellartracker.com/xlquery.asp';
 const MAX_LOG = 60;
 const MAX_SNAPSHOTS = 2000;
 const AI_MODEL = 'claude-opus-5-5';
-const GEMINI_DEFAULT = 'gemini-flash-latest';
-const GEMINI_FALLBACK = 'gemini-flash-lite-latest';
+// gemini-flash-latest hang uden svar fra Apps Script (nov. 2026); Flash-Lite svarer på under et sekund.
+const GEMINI_DEFAULT = 'gemini-flash-lite-latest';
+const GEMINI_FALLBACK = 'gemini-2.5-flash-lite';
 
 /* ------------------------------------------------------------ opsætning */
 
@@ -439,7 +440,7 @@ function callClaude_(system, messages, schema) {
 
 /** Gemini via Google AI Studio. Gratisudgaven har dagskvoter og kan ændres af Google uden varsel. */
 // Gemini: prøv hovedmodellen; er dens kvote brugt (429) eller er den overbelastet (503),
-// prøves reservemodellen (standard Flash-Lite, som har en langt større gratiskvote).
+// prøves reservemodellen (en ældre Flash-Lite med sin egen gratiskvote).
 // En brugt dagskvote huskes til Googles nulstilling ved midnat amerikansk vestkysttid, så den ikke spildes på nye forsøg.
 function callGemini_(system, messages, shape) {
   const p = PropertiesService.getScriptProperties();

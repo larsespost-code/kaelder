@@ -1152,7 +1152,7 @@ const aiGate = function () {
 };
 const isRest = function (p) { return /^restaurant$/i.test(p.store || ''); };
 const evItem = function (e) { return { w: e.w, qty: e.qty, price: e.price || 0, ml: 750, loc: '', store: e.store || '' }; };
-const fbNote = function (u) { return u && u.fallback ? '<div class="note" style="margin-top:8px;font-size:.85rem">Svaret kommer fra reservemodellen (Flash-Lite), fordi dagens gratiskvote til Flash er brugt. Det er lidt mindre skarpt; Flash er tilbage i morgen.</div>' : ''; };
+const fbNote = function (u) { return u && u.fallback ? '<div class="note" style="margin-top:8px;font-size:.85rem">Svaret kommer fra reservemodellen, fordi dagens gratiskvote til hovedmodellen er brugt. Hovedmodellen er tilbage i morgen.</div>' : ''; };
 const usageLine = function (u) { return u ? fbNote(u) + '<div class="faint" style="font-size:.75rem;margin-top:8px">' + e((u.provider || '') + ' · ' + (u.model || '')) + ' · ' + K.n0(u.input) + ' input- og ' + K.n0(u.output) + ' output-tokens</div>' : ''; };
 const r1 = function (v) { return Math.round(v * 10) / 10; };
 
