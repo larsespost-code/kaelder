@@ -697,3 +697,19 @@ document.addEventListener('change', function (e) { if (e.target.id === 'fv-nv' |
     sv = null; mode = null;
   }, { passive: false });
 })();
+
+/* ---------------------------------------------------------------- automatisk opdatering af selve appen
+   Telefoner (især appen på hjemmeskærmen) gemmer siden. Ved start og når appen kommer i forgrunden
+   tjekkes version.json; er der en nyere udgave, genindlæses siden én gang. */
+A.checkUpdate = function () {
+  if (!window.APP_V || location.protocol === 'file:') return;
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (!j || !j.v || j.v === window.APP_V) return;
+    let tried = ''; try { tried = sessionStorage.getItem('kaelder-upd') || ''; } catch (e) { /* */ }
+    if (tried === j.v) return;
+    try { sessionStorage.setItem('kaelder-upd', j.v); } catch (e) { /* */ }
+    location.replace(location.pathname + '?u=' + j.v + location.hash);
+  }).catch(function () { /* offline: brug den gemte udgave */ });
+};
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') A.checkUpdate(); });
+setTimeout(A.checkUpdate, 1500);
