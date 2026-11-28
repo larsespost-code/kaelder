@@ -576,3 +576,24 @@ function testAI() {
   const r = provider === 'gemini' ? callGemini_('Du er en testassistent.', msg, '{"ok":true,"hilsen":"…"}') : callClaude_('Du er en testassistent. Svar kun med JSON.', msg, { type: 'object', properties: { ok: { type: 'boolean' }, hilsen: { type: 'string' } }, required: ['ok', 'hilsen'], additionalProperties: false });
   console.log('Svar efter ' + Math.round((Date.now() - t0) / 1000) + ' s: ' + JSON.stringify(r));
 }
+
+// Fejlsøgning: tester forbindelsen til Gemini trin for trin og logger før og efter hvert kald.
+function testGeminiTrin() {
+  const key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  if (!key) { console.log('GEMINI_API_KEY mangler'); return; }
+  const base = 'https://generativelanguage.googleapis.com/v1beta/models';
+  const call = function (navn, url, body) {
+    console.log(navn + ': sender …');
+    const t0 = Date.now();
+    try {
+      const res = UrlFetchApp.fetch(url, body ? { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key }, payload: JSON.stringify(body) }
+        : { muteHttpExceptions: true, headers: { 'x-goog-api-key': key } });
+      console.log(navn + ': HTTP ' + res.getResponseCode() + ' efter ' + Math.round((Date.now() - t0) / 100) / 10 + ' s · ' + res.getContentText().slice(0, 300).replace(/\s+/g, ' '));
+    } catch (e) { console.log(navn + ': FEJL efter ' + Math.round((Date.now() - t0) / 1000) + ' s · ' + e); }
+  };
+  const simple = { contents: [{ parts: [{ text: 'Sig hej på dansk med ét ord.' }] }] };
+  call('1 modelliste', base + '?pageSize=3');
+  call('2 Flash-Lite enkel', base + '/gemini-flash-lite-latest:generateContent', simple);
+  call('3 Flash enkel', base + '/gemini-flash-latest:generateContent', simple);
+  call('4 Flash med JSON og lav tænkning', base + '/gemini-flash-latest:generateContent', Object.assign({}, simple, { generationConfig: { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } }));
+}
