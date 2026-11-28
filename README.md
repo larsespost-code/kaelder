@@ -76,6 +76,8 @@ Fire funktioner under fanen Sommelier. I alle fire beregner dashboardet tallene 
 
 Der sendes kun aggregerede tal og vinnavne, aldrig adgangskoder eller personoplysninger.
 
+AI-instruktionerne og svarformaterne ligger i dashboardet (`js/ai.js`). Apps Scriptet sender dem blot videre til Gemini eller Claude med din nøgle, så AI-funktionerne kan forbedres uden at ændre scriptet.
+
 Funktionerne kan køre på **Gemini (gratis)** eller **Claude (betalt)**. Dashboardet sender retten og ID'erne på vinene i det aktuelle filterudsnit til dit script. Scriptet slår vinene op i den seneste beholdning og sender kun navn, årgang, type, drue, oprindelse, antal og størrelse til modellen. Det afviser ethvert forslag, der ikke er en vin med flasker tilbage i udsnittet.
 
 **Gratis med Gemini**

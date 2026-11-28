@@ -1148,22 +1148,38 @@ P.act = function (act, t, ev) {
 P.madSend = async function () {
   const q = document.getElementById('mad-q').value.trim(); if (!q || A.chatBusy) return;
   A.chat.push({ role: 'user', text: q });
-  const rows = U.wineRows(A.view); const ids = Array.from(new Set(rows.map(function (r) { return r.w.id; })));
-  const qty = {}; rows.forEach(function (r) { qty[r.w.id] = (qty[r.w.id] || 0) + r.qty; });
-  const history = A.chat.slice(0, -1).map(function (m) { return m.role === 'user' ? { role: 'user', text: m.text } : { role: 'assistant', text: JSON.stringify({ picks: (m.picks || []).map(function (p) { return p.id; }), note: m.note }) }; });
+  // kandidaterne er vinene i det aktuelle udsnit (lokationer/filtre), med antal
+  const cands = {};
+  A.view.forEach(function (i) { const w = i.w; if (!cands[w.id]) cands[w.id] = { w: w, qty: 0, size: i.size }; cands[w.id].qty += i.qty; });
+  const list = Object.keys(cands).map(function (k) { return cands[k]; }).filter(function (c) { return c.qty > 0; });
+  if (!list.length) { A.chat.push({ role: 'assistant', picks: [], note: 'Ingen vine i udsnittet. Vælg flere lokationer eller ryd filtrene.' }); A.render(); return; }
+  const lines = list.map(function (c) { const w = c.w;
+    return [w.id, w.producerRaw, w.name, w.nv ? 'NV' : w.vintage, w.type || w.cls, w.varietal, [w.countryDa, w.regionDa, w.subregion, w.appellation].filter(Boolean).join(', '), c.qty + ' fl.', c.size || ''].join(' | '); }).join('\n');
   const dish = A.chat.filter(function (m) { return m.role === 'user'; }).map(function (m) { return m.text; }).join('\n\nOpfølgning: ');
+  const msgs = [];
+  A.chat.slice(0, -1).slice(-8).forEach(function (m) {
+    if (m.role === 'user') msgs.push({ role: 'user', content: m.text });
+    else if (!m.error) msgs.push({ role: 'assistant', content: JSON.stringify({ picks: (m.picks || []).map(function (p) { return { id: p.id, role: p.role }; }), note: m.note || '' }) });
+  });
+  while (msgs.length && msgs[0].role !== 'user') msgs.shift();
+  msgs.push({ role: 'user', content: 'Ret/ønsker:\n' + dish + '\n\nVine i kælderen (ID | producent | vin | årgang | type | drue | oprindelse | antal | størrelse):\n' + lines });
   A.chatBusy = true; A.render();
   try {
-    const r = await A.post({ action: 'pair', dish: dish, ids: ids, qty: A.db.hasLoc ? qty : null, history: history.length > 6 ? history.slice(-6) : [] });
+    const r = await A.llm('pair', msgs);
     if (!r.ok) A.chat.push({ role: 'assistant', error: r.error });
     else {
-      // dobbelttjek mod det lokale udsnit
-      r.picks = (r.picks || []).filter(function (p) { return qty[p.id] > 0; }).map(function (p) { p.qty = Math.min(p.qty, qty[p.id]); return p; });
-      A.chat.push(Object.assign({ role: 'assistant' }, r));
+      const out = r.out || {}; const valid = [], rejected = [];
+      (out.picks || []).forEach(function (p) {
+        const c = cands[String(p.id)];
+        if (c && !valid.some(function (v) { return v.id === c.w.id; })) valid.push({ id: c.w.id, role: p.role, why: p.why, caveat: p.caveat, qty: c.qty });
+        else rejected.push(String(p.id));
+      });
+      A.chat.push({ role: 'assistant', picks: valid.slice(0, 6), rejected: rejected, note: out.note || '', candidates: list.length, usage: r.usage });
     }
   } catch (err) { A.chat.push({ role: 'assistant', error: 'Kunne ikke kontakte AI-tjenesten: ' + (err.message || err) + '. Dashboardet virker fortsat uden.' }); }
   A.chatBusy = false; A.render();
 };
+
 
 /* efter hver visning: input-felter, der ikke skal gen-tegne hele siden */
 P.after = function () {
@@ -1335,13 +1351,13 @@ P.askSend = async function (q) {
   q = String(q || '').trim(); if (!q || A.askBusy) return;
   A.askBusy = true; A.render();
   try {
-    const r = await A.post({ action: 'ai', task: 'ask', question: q, payload: P.askCatalog() });
+    const r = await A.aiTask('ask', q, P.askCatalog());
     if (!r.ok) A.askLog.push({ question: q, error: r.error });
     else {
       const entry = { question: q, out: r.out, usage: r.usage, f: P.askApply(r.out), answering: true };
       A.askLog.push(entry); A.render();
       try {
-        const a = await A.post({ action: 'ai', task: 'answer', question: q, payload: P.askFacts(entry) });
+        const a = await A.aiTask('answer', q, P.askFacts(entry));
         if (a.ok) entry.answer = a.out; else entry.answerError = a.error;
       } catch (err2) { entry.answerError = String(err2.message || err2); }
       entry.answering = false;
@@ -1420,7 +1436,7 @@ P.insRun = async function () {
   if (A.insBusy) return;
   const sig = JSON.stringify([P.filterDesc(), A.db.purchases.length, A.db.consumed.length]);
   A.insBusy = true; A.render();
-  try { const r = await A.post({ action: 'ai', task: 'insight', payload: P.trendData() }); A.insight = r.ok ? { sig: sig, out: r.out, usage: r.usage } : { sig: sig, error: r.error }; }
+  try { const r = await A.aiTask('insight', '', P.trendData()); A.insight = r.ok ? { sig: sig, out: r.out, usage: r.usage } : { sig: sig, error: r.error }; }
   catch (err) { A.insight = { sig: sig, error: 'Kunne ikke kontakte AI-tjenesten: ' + (err.message || err) }; }
   A.insBusy = false; A.render();
 };
@@ -1488,7 +1504,7 @@ P.vinaar = function () {
 P.yrRun = async function (y) {
   if (A.yrBusy) return;
   A.yrBusy = true; A.render();
-  try { const r = await A.post({ action: 'ai', task: 'year', payload: P.yearStats(y) }); A.ui['yr_res_' + y] = r.ok ? { out: r.out, usage: r.usage } : { error: r.error }; }
+  try { const r = await A.aiTask('year', '', P.yearStats(y)); A.ui['yr_res_' + y] = r.ok ? { out: r.out, usage: r.usage } : { error: r.error }; }
   catch (err) { A.ui['yr_res_' + y] = { error: 'Kunne ikke kontakte AI-tjenesten: ' + (err.message || err) }; }
   A.yrBusy = false; A.render();
 };

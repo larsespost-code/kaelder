@@ -89,8 +89,7 @@ function doPost(e) {
   if (!authorized_(req.key)) return json_({ ok: false, error: 'Forkert eller manglende nøgle.' });
   console.log('Forespørgsel: ' + (req.action || '?') + (req.task ? '/' + req.task : '') + ' · AI: ' + aiProvider_());
   try {
-    if (req.action === 'pair') return json_(pair_(req));
-    if (req.action === 'ai') return json_(ai_(req));
+    if (req.action === 'llm') return json_(llm_(req));
     if (req.action === 'aliases') { saveJson_('aliases.json', req.aliases || {}); return json_({ ok: true }); }
     if (req.action === 'settings') { saveJson_('settings.json', req.settings || {}); return json_({ ok: true }); }
     return json_({ ok: false, error: 'Ukendt handling.' });
@@ -330,59 +329,6 @@ function saveJson_(name, obj) { writeText_(name, JSON.stringify(obj)); }
  * beholdning, sender kun de nødvendige vindata til modellen, og godkender
  * kun svar, hvor ID'et findes i det udleverede udsnit med flasker tilbage.
  */
-function pair_(req) {
-  const provider = aiProvider_();
-  if (!provider) return { ok: false, error: 'Mad og vin er ikke slået til: GEMINI_API_KEY eller ANTHROPIC_API_KEY mangler i Scriptegenskaber.' };
-  const dish = String(req.dish || '').slice(0, 4000).trim();
-  if (!dish) return { ok: false, error: 'Skriv retten eller menuen først.' };
-
-  const text = readText_('List.csv');
-  if (!text) return { ok: false, error: 'Der er endnu ingen beholdning hentet.' };
-  const rows = csv_(text); const h = rows[0];
-  const ix = function (n) { return h.indexOf(n); };
-  const allowed = req.ids && req.ids.length ? new Set(req.ids.map(String)) : null;
-  const qtyOverride = req.qty || {}; // lokationsfiltrerede antal fra dashboardet
-  const cands = {};
-  for (let r = 1; r < rows.length; r++) {
-    const row = rows[r]; const id = row[ix('iWine')];
-    if (!id || (allowed && !allowed.has(id))) continue;
-    const q = num_(row[ix('Quantity')]); if (q <= 0) continue;
-    if (!cands[id]) cands[id] = { id: id, wine: row[ix('Wine')], vintage: row[ix('Vintage')] === '1001' ? 'NV' : row[ix('Vintage')],
-      producer: row[ix('Producer')], type: row[ix('Type')], grape: row[ix('Varietal')], origin: row[ix('Locale')], qty: 0, size: row[ix('Size')] };
-    cands[id].qty += q;
-  }
-  Object.keys(qtyOverride).forEach(function (id) { if (cands[id]) cands[id].qty = Math.min(cands[id].qty, num_(qtyOverride[id])); });
-  const list = Object.keys(cands).map(function (k) { return cands[k]; }).filter(function (c) { return c.qty > 0; });
-  if (!list.length) return { ok: true, picks: [], note: 'Ingen vine i beholdningen matcher de valgte filtre.' };
-
-  const lines = list.map(function (c) {
-    return [c.id, c.producer, c.wine, c.vintage, c.type, c.grape, c.origin, c.qty + ' fl.', c.size].join(' | ');
-  }).join('\n');
-
-  const system = 'Du er en erfaren dansk sommelier, der vælger vin fra en privat kælder til en konkret ret. ' +
-    'Du må KUN vælge vine fra listen, og du skal angive deres ID præcist som i listen. ' +
-    'Begrund kort og fagligt på dansk, med udgangspunkt i rettens afgørende elementer (råvare, tilberedning, sauce, syre, fedme, krydring). ' +
-    'Påstå ikke specifik vinifikation, fadlagring, modenhed, drikkevindue eller blendprocenter, som ikke fremgår af data; nævn i stedet usikkerheden som forbehold. ' +
-    'Ingen matchprocenter. Vælg 3-5 vine, gerne et klassisk, et alternativt og et mere utraditionelt valg, hvis kælderen rummer dem. ' +
-    'Hvis kun få eller ingen vine passer, så sig det ærligt og vælg færre.';
-  const messages = [];
-  (req.history || []).slice(-8).forEach(function (m) {
-    if (m && (m.role === 'user' || m.role === 'assistant') && m.text) messages.push({ role: m.role, content: String(m.text).slice(0, 4000) });
-  });
-  messages.push({ role: 'user', content: 'Ret/ønsker:\n' + dish + '\n\nVine i kælderen (ID | producent | vin | årgang | type | drue | oprindelse | antal | størrelse):\n' + lines });
-
-  const r = provider === 'gemini' ? callGemini_(system, messages) : callClaude_(system, messages);
-  if (!r.ok) return r;
-  const out = r.out;
-
-  const valid = [], rejected = [];
-  (out.picks || []).forEach(function (p) {
-    const c = cands[String(p.id)];
-    if (c && c.qty > 0 && !valid.some(function (v) { return v.id === c.id; })) valid.push({ id: c.id, role: p.role, why: p.why, caveat: p.caveat, qty: c.qty });
-    else rejected.push(String(p.id));
-  });
-  return { ok: true, picks: valid.slice(0, 6), rejected: rejected, note: out.note || '', candidates: list.length, usage: r.usage };
-}
 
 function aiProvider_() {
   const p = PropertiesService.getScriptProperties();
@@ -393,20 +339,20 @@ function aiProvider_() {
   return hasC ? 'claude' : hasG ? 'gemini' : '';
 }
 
-const PICK_SCHEMA = {
-  type: 'object',
-  properties: {
-    picks: { type: 'array', items: { type: 'object', properties: {
-      id: { type: 'string' },
-      role: { type: 'string', enum: ['klassisk', 'alternativ', 'utraditionel', 'andet'] },
-      why: { type: 'string' },
-      caveat: { type: 'string' }
-    }, required: ['id', 'role', 'why', 'caveat'], additionalProperties: false } },
-    note: { type: 'string' }
-  },
-  required: ['picks', 'note'],
-  additionalProperties: false
-};
+// Generisk AI-kald: dashboardet sender instruktion, svarformat og indhold; scriptet tilføjer kun nøglen.
+// Så kan AI-funktionerne forbedres i dashboardet uden at ændre scriptet. Kun nøgleindehavere kan kalde det.
+function llm_(req) {
+  const provider = aiProvider_();
+  if (!provider) return { ok: false, error: 'AI er ikke slået til: GEMINI_API_KEY eller ANTHROPIC_API_KEY mangler i Scriptegenskaber.' };
+  const system = String(req.system || '').slice(0, 30000);
+  const msgs = (Array.isArray(req.messages) ? req.messages : []).filter(function (m) { return m && (m.role === 'user' || m.role === 'assistant') && m.content; })
+    .map(function (m) { return { role: m.role, content: String(m.content) }; });
+  if (!system || !msgs.length || msgs[msgs.length - 1].role !== 'user') return { ok: false, error: 'Ugyldig AI-forespørgsel.' };
+  if (msgs.reduce(function (a, m) { return a + m.content.length; }, 0) > 200000) return { ok: false, error: 'For meget data til én forespørgsel. Afgræns med filtrene.' };
+  if (provider === 'gemini') { if (!req.shape) return { ok: false, error: 'Svarformat mangler.' }; return callGemini_(system, msgs, String(req.shape), req.model); }
+  if (!req.schema) return { ok: false, error: 'Svarformat mangler.' };
+  return callClaude_(system, msgs, req.schema, req.claudeModel);
+}
 
 function parseJson_(txt) {
   txt = String(txt || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
@@ -417,11 +363,11 @@ function parseJson_(txt) {
   }
 }
 
-function callClaude_(system, messages, schema) {
+function callClaude_(system, messages, schema, model) {
   const apiKey = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY');
   const body = {
-    model: AI_MODEL, max_tokens: 16000, system: system, messages: messages, fallbacks: 'default',
-    output_config: { effort: 'medium', format: { type: 'json_schema', schema: schema || PICK_SCHEMA } }
+    model: model && /^claude-[a-z0-9.\-]+$/.test(model) ? model : AI_MODEL, max_tokens: 16000, system: system, messages: messages, fallbacks: 'default',
+    output_config: { effort: 'medium', format: { type: 'json_schema', schema: schema } }
   };
   const res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
@@ -442,9 +388,9 @@ function callClaude_(system, messages, schema) {
 // Gemini: prøv hovedmodellen; er dens kvote brugt (429) eller er den overbelastet (503),
 // prøves reservemodellen (en ældre Flash-Lite med sin egen gratiskvote).
 // En brugt dagskvote huskes til Googles nulstilling ved midnat amerikansk vestkysttid, så den ikke spildes på nye forsøg.
-function callGemini_(system, messages, shape) {
+function callGemini_(system, messages, shape, model) {
   const p = PropertiesService.getScriptProperties();
-  const primary = p.getProperty('GEMINI_MODEL') || GEMINI_DEFAULT;
+  const primary = (model && /^gemini-[a-z0-9.\-]+$/.test(model) ? model : '') || p.getProperty('GEMINI_MODEL') || GEMINI_DEFAULT;
   const fb = p.getProperty('GEMINI_FALLBACK_MODEL') || GEMINI_FALLBACK;
   const models = [primary].concat(fb && fb !== 'none' && fb !== primary ? [fb] : []);
   const cache = CacheService.getScriptCache();
@@ -472,7 +418,7 @@ function secsToPacificMidnight_() {
 function geminiOnce_(model, system, messages, shape) {
   const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
   const body = {
-    systemInstruction: { parts: [{ text: system + ' Svar KUN med JSON på formen ' + (shape || '{"picks":[{"id":"…","role":"klassisk|alternativ|utraditionel|andet","why":"…","caveat":"…"}],"note":"…"}') + '.' }] },
+    systemInstruction: { parts: [{ text: system + ' Svar KUN med JSON på formen ' + shape + '.' }] },
     contents: messages.map(function (m) { return { role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }; }),
     generationConfig: { responseMimeType: 'application/json', temperature: 0.4, thinkingConfig: { thinkingLevel: 'low' } }
   };
@@ -502,7 +448,6 @@ function geminiOnce_(model, system, messages, shape) {
   return { ok: true, out: out, usage: { input: u.promptTokenCount || 0, output: u.candidatesTokenCount || 0, model: data.modelVersion || model, provider: 'Gemini' } };
 }
 
-
 /* ------------------------------------------------------------ Spørg kælderen, Analyse og Dit vinår */
 
 /**
@@ -510,74 +455,6 @@ function geminiOnce_(model, system, messages, shape) {
  * adresser, logins eller noter). Modellen fortolker spørgsmål eller skriver
  * tekst ud fra de tal, den får – den må ikke finde på nye.
  */
-const AI_TASKS = {
-  ask: {
-    system: 'Du oversætter et spørgsmål på dansk om en privat vinkælder til en struktureret forespørgsel. ' +
-      'Brug KUN dimensioner og værdier fra kataloget, og skriv værdierne præcis som i kataloget (brug nøglen, ikke visningsnavnet). ' +
-      'basis er "beholdning" for spørgsmål om hvad der står i kælderen nu, "koeb" for køb og "forbrug" for drukne flasker. ' +
-      'groupBy er en dimension, hvis svaret bør fordeles (fx "hvilke producenter …"), ellers tom streng. ' +
-      'Brug 0 for årgang, pris og år, der ikke er angivet. Priser er pr. flaske i euro. title er en kort dansk overskrift for svaret. ' +
-      'Ved spørgsmål om udvikling over tid (fx »de sidste tre år«, »steget«, »siden 2020«) sættes yearFrom/yearTo til perioden, og basis til koeb eller forbrug. ' +
-      'Dele af spørgsmålet om madparring, smag, stil eller råd besvares bagefter med vinviden: vælg da filtre, der afgrænser de relevante vine (fx Champagne), og nævn det IKKE i note. ' +
-      'note bruges kun til at sige, hvis noget i spørgsmålet ikke kan besvares med de tilgængelige data.',
-    schema: { type: 'object', properties: {
-      title: { type: 'string' },
-      filters: { type: 'array', items: { type: 'object', properties: { dim: { type: 'string' }, values: { type: 'array', items: { type: 'string' } }, exclude: { type: 'boolean' } }, required: ['dim', 'values', 'exclude'], additionalProperties: false } },
-      vintageFrom: { type: 'integer' }, vintageTo: { type: 'integer' }, priceFrom: { type: 'number' }, priceTo: { type: 'number' },
-      basis: { type: 'string', enum: ['beholdning', 'koeb', 'forbrug'] }, yearFrom: { type: 'integer' }, yearTo: { type: 'integer' },
-      groupBy: { type: 'string' }, measure: { type: 'string', enum: ['bottles', 'wines', 'value', 'avgPrice'] }, note: { type: 'string' }
-    }, required: ['title', 'filters', 'vintageFrom', 'vintageTo', 'priceFrom', 'priceTo', 'basis', 'yearFrom', 'yearTo', 'groupBy', 'measure', 'note'], additionalProperties: false },
-    shape: '{"title":"…","filters":[{"dim":"region","values":["France›Jura"],"exclude":false}],"vintageFrom":0,"vintageTo":0,"priceFrom":0,"priceTo":40,"basis":"beholdning|koeb|forbrug","yearFrom":0,"yearTo":0,"groupBy":"","measure":"bottles|wines|value|avgPrice","note":""}'
-  },
-  answer: {
-    system: 'Du er en kyndig dansk sommelier og vinven, der svarer på et spørgsmål om en privat vinkælder. Du får spørgsmålet, hvordan det blev forstået (filtre), tallene dashboardet har beregnet, og listen over de konkrete vine i udsnittet. ' +
-      'Svar på HELE spørgsmålet, kort og direkte (2-5 sætninger), konklusionen først. ' +
-      'Tal (antal, værdi, andele, udvikling) må KUN komme fra data; opfind ingen tal. ' +
-      'Til alt andet (madparring, stil, drikkemodenhed, hvad der passer til hvad, generel vinviden) bruger du gerne din faglige viden, men tag forbehold, hvor du ikke kender den konkrete vin, og påstå ikke detaljer om vinifikation eller lagring, du ikke ved. ' +
-      'Anbefaler du vine, så vælg KUN fra listen og angiv deres id i picks med en kort begrundelse (højst 3). Ellers er picks tom. ' +
-      'Er et år ufuldstændigt (indeværende år), så sig det. highlights er 0-3 korte supplerende iagttagelser.',
-    schema: { type: 'object', properties: { answer: { type: 'string' }, picks: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, why: { type: 'string' } }, required: ['id', 'why'], additionalProperties: false } }, highlights: { type: 'array', items: { type: 'string' } } }, required: ['answer', 'picks', 'highlights'], additionalProperties: false },
-    shape: '{"answer":"…","picks":[{"id":"…","why":"…"}],"highlights":["…"]}'
-  },
-  insight: {
-    system: 'Du er en skarp, nysgerrig dataanalytiker med stor vinviden. Du får nøgletal år for år om en privat vinsamlings køb, forbrug og sammensætning. ' +
-      'Find både de åbenlyse tendenser og de mere skjulte mønstre, som ejeren næppe selv har bemærket (fx at vinene købes yngre eller ældre, prisglidning, koncentration eller spredning på producenter, færre eller flere enkeltflasker, sæsonmønstre, loyalitet over for forhandlere, forskel på hvad der købes og drikkes). ' +
-      'Hver pointe SKAL bygge på tallene i data, og evidence skal nævne de konkrete tal (år og værdier). Opfind ingen tal. Vær præcis og konkret, ikke generisk. ' +
-      'Beskriv og fortolk, men giv ikke købsråd. Tag forbehold, hvor datagrundlaget er tyndt (få flasker i et år, ufuldstændigt år). Skriv på dansk, kort og levende. ' +
-      'questions er 2-3 nysgerrige spørgsmål, ejeren kunne reflektere over.',
-    schema: { type: 'object', properties: {
-      summary: { type: 'string' },
-      obvious: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, text: { type: 'string' }, evidence: { type: 'string' } }, required: ['title', 'text', 'evidence'], additionalProperties: false } },
-      hidden: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, text: { type: 'string' }, evidence: { type: 'string' } }, required: ['title', 'text', 'evidence'], additionalProperties: false } },
-      questions: { type: 'array', items: { type: 'string' } }
-    }, required: ['summary', 'obvious', 'hidden', 'questions'], additionalProperties: false },
-    shape: '{"summary":"…","obvious":[{"title":"…","text":"…","evidence":"…"}],"hidden":[{"title":"…","text":"…","evidence":"…"}],"questions":["…"]}'
-  },
-  year: {
-    system: 'Du skriver en personlig, varm og vittig årsopsummering af et vinår på dansk, i stil med en "året der gik"-rapport. ' +
-      'Brug KUN tallene i data, og opfind ingen fakta om vinene. Fremhæv det overraskende og det personlige. ' +
-      'headline er en kort, fængende overskrift. intro er 2-3 sætninger. chapters er 3-5 korte kapitler med hver sin vinkel (fx køb, smag/stil, producenter og opdagelser, det drukne, rekorder). facts er 3-6 korte, sjove fakta.',
-    schema: { type: 'object', properties: {
-      headline: { type: 'string' }, intro: { type: 'string' },
-      chapters: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, text: { type: 'string' } }, required: ['title', 'text'], additionalProperties: false } },
-      facts: { type: 'array', items: { type: 'string' } }
-    }, required: ['headline', 'intro', 'chapters', 'facts'], additionalProperties: false },
-    shape: '{"headline":"…","intro":"…","chapters":[{"title":"…","text":"…"}],"facts":["…"]}'
-  }
-};
-
-function ai_(req) {
-  const provider = aiProvider_();
-  if (!provider) return { ok: false, error: 'AI er ikke slået til: GEMINI_API_KEY eller ANTHROPIC_API_KEY mangler i Scriptegenskaber.' };
-  const t = AI_TASKS[req.task];
-  if (!t) return { ok: false, error: 'Ukendt AI-opgave.' };
-  const data = JSON.stringify(req.payload || {});
-  if (data.length > 120000) return { ok: false, error: 'For meget data til én forespørgsel. Afgræns med filtrene.' };
-  const messages = [{ role: 'user', content: (req.question ? 'Spørgsmål: ' + String(req.question).slice(0, 1000) + '\n\n' : '') + 'Data (JSON):\n' + data }];
-  const r = provider === 'gemini' ? callGemini_(t.system, messages, t.shape) : callClaude_(t.system, messages, t.schema);
-  if (!r.ok) return r;
-  return { ok: true, out: r.out, usage: r.usage };
-}
 
 // Kør denne fra editoren for at teste forbindelsen til sprogmodellen. Loggen viser svartid og svar.
 function testAI() {

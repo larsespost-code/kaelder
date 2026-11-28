@@ -401,6 +401,15 @@ A.post = async function (body) {
   } finally { if (timer) clearTimeout(timer); }
 };
 
+/* AI: instruktioner og svarformater ligger i js/ai.js; Apps Scriptet tilføjer kun nøglen og sender videre. */
+A.llm = function (task, messages) {
+  const t = AIT[task];
+  return A.post({ action: 'llm', system: t.system, schema: t.schema, shape: t.shape, messages: messages, model: t.model || '' });
+};
+A.aiTask = function (task, question, payload) {
+  return A.llm(task, [{ role: 'user', content: (question ? 'Spørgsmål: ' + String(question).slice(0, 1000) + '\n\n' : '') + 'Data (JSON):\n' + JSON.stringify(payload || {}) }]);
+};
+
 /* ---------------------------------------------------------------- hændelser */
 
 document.addEventListener('click', function (e) {
