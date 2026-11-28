@@ -707,7 +707,56 @@ P.udvMain = function () {
 const subnav = function (key, opts, dflt) { return '<div class="subnav noprint">' + U.seg(key, opts, ui(key, dflt)) + '</div>'; };
 P.udforsk = function () {
   const v = ui('uf', 'geografi');
-  return subnav('uf', [['geografi', 'Geografi'], ['druer', 'Druer & vintyper'], ['producenter', 'Producenter']], 'geografi') + (P[v] || P.geografi)();
+  const opts = [['geografi', 'Geografi'], ['druer', 'Druer & vintyper'], ['producenter', 'Producenter']].concat(A.db.hasPurchases ? [['forhandlere', 'Forhandlere']] : []);
+  return subnav('uf', opts, 'geografi') + (P[v] || P.geografi)();
+};
+
+/* ---------------------------------------------------------------- forhandlere: alle køb gennem tiden */
+P.forhandlere = function () {
+  let h = head('Forhandlere', 'Hvor du har købt dine vine gennem tiden, ud fra købshistorikken i CellarTracker. ' + filterNote());
+  if (!A.db.hasPurchases) return h + '<div class="note">Kræver købshistorikken (Purchase) fra CellarTracker.</div>';
+  const ef = K.eventFilter(K.filters);
+  const all = A.db.purchases.filter(ef);
+  const rest = all.filter(function (p) { return /^restaurant$/i.test(p.store || ''); });
+  const pur = all.filter(function (p) { return !/^restaurant$/i.test(p.store || ''); });
+  if (!pur.length) return h + noData();
+  const m = new Map();
+  pur.forEach(function (p) {
+    const k = p.store || '';
+    if (!m.has(k)) m.set(k, { k: k, q: 0, val: 0, pq: 0, dates: new Set(), y0: 9999, y1: 0, prod: new Set(), list: [] });
+    const o = m.get(k); const y = p.date.getFullYear();
+    o.q += p.qty; o.dates.add(K.date(p.date)); o.y0 = Math.min(o.y0, y); o.y1 = Math.max(o.y1, y); o.prod.add(p.w.producer); o.list.push(p);
+    if (p.price > 0) { o.val += p.qty * p.price; o.pq += p.qty; }
+  });
+  const rows = Array.from(m.values()).sort(function (a, b) { return (a.k ? 0 : 1) - (b.k ? 0 : 1) || b.q - a.q; });
+  const known = rows.filter(function (r) { return r.k; });
+  const unk = rows.find(function (r) { return !r.k; });
+  const tq = pur.reduce(function (a, p) { return a + p.qty; }, 0);
+  h += U.kpis([
+    { v: K.n0(known.length), l: 'Forhandlere' },
+    { v: K.n0(tq - (unk ? unk.q : 0)), l: 'Flasker med forhandler', s: 'af ' + K.n0(tq) + ' købte' },
+    { v: known[0] ? e(known[0].k) : '–', l: 'Mest brugte', s: known[0] ? K.n0(known[0].q) + ' fl. siden ' + known[0].y0 : '' }
+  ]);
+  const meas = ui('fh_m', 'q');
+  const key = { q: function (r) { return r.q; }, val: function (r) { return r.val; }, avg: function (r) { return r.pq ? r.val / r.pq : 0; } }[meas];
+  const fmt = meas === 'q' ? function (v) { return K.n0(v) + ' fl.'; } : function (v) { return K.money(v); };
+  const top = known.slice().sort(function (a, b) { return key(b) - key(a); }).filter(function (r) { return meas !== 'avg' || r.pq >= 3; }).slice(0, 15);
+  const mx = Math.max.apply(null, top.map(key).concat([1]));
+  const bars = '<div class="bars">' + top.map(function (r) {
+    return '<div class="bar-row" style="display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:10px;align-items:center;padding:4px 0"' + U.tipAttr(r.k + ': ' + K.n0(r.q) + ' fl. · ' + K.money(r.val) + ' · ' + r.y0 + (r.y1 !== r.y0 ? '–' + r.y1 : '')) + '>' +
+      '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + e(r.k) + '</span>' +
+      '<span style="background:var(--line);border-radius:3px;height:12px;position:relative;overflow:hidden"><i style="position:absolute;inset:0 auto 0 0;width:' + (100 * key(r) / mx).toFixed(1) + '%;background:var(--accent);border-radius:3px"></i></span>' +
+      '<span class="num" style="min-width:56px;text-align:right">' + fmt(key(r)) + '</span></div>';
+  }).join('') + '</div>';
+  h += '<div class="section">' + panel('Største forhandlere', bars, { tools: U.seg('fh_m', [['q', 'Flasker'], ['val', 'Brugt'], ['avg', 'Gns. pris']], meas), def: meas === 'avg' ? 'Kun forhandlere med mindst 3 flasker med pris.' : 'Alle køb gennem tiden.' }) + '</div>';
+  const tb = '<div class="tw"><table class="dv" style="table-layout:fixed;width:100%"><colgroup><col style="width:auto"><col style="width:64px"><col class="xm" style="width:52px"><col style="width:84px"><col class="xm" style="width:80px"><col style="width:72px"></colgroup><thead><tr><th>Forhandler</th><th class="r">Flasker</th><th class="r xm">Køb</th><th class="r">Brugt</th><th class="r xm">Gns. pris</th><th class="r">Periode</th></tr></thead><tbody>' +
+    (ui('fh_all', '') ? rows : known.slice(0, 20).concat(unk ? [unk] : [])).map(function (r) {
+      return '<tr' + (r.k ? '' : ' class="faint"') + '><td style="overflow-wrap:anywhere;min-width:0">' + (r.k ? '<b>' + e(r.k) + '</b><div class="faint sm" style="font-size:.8rem">' + r.prod.size + ' producenter</div>' : 'Ingen forhandler registreret') + '</td>' +
+        '<td class="r num">' + K.n0(r.q) + '</td><td class="r num xm">' + r.dates.size + '</td><td class="r num">' + (r.val ? K.money(r.val) : '–') + '</td><td class="r num xm">' + (r.pq ? K.money(r.val / r.pq) : '–') + '</td>' +
+        '<td class="r num">' + r.y0 + (r.y1 !== r.y0 ? '–' + String(r.y1).slice(2) : '') + '</td></tr>';
+    }).join('') + '</tbody></table></div>' + (known.length > 20 ? '<div style="margin-top:10px"><button class="link" data-seg="fh_all" data-val="' + (ui('fh_all', '') ? '' : '1') + '">' + (ui('fh_all', '') ? 'Vis kun top 20' : 'Vis alle ' + known.length + ' forhandlere') + '</button></div>' : '');
+  h += '<div class="section">' + panel('Alle forhandlere', tb, { def: '»Køb« er antal købsdage. Periode er første og seneste køb.' + (rest.length ? ' ' + K.n0(rest.reduce(function (a, p) { return a + p.qty; }, 0)) + ' flasker registreret som »Restaurant« er ikke medregnet.' : '') + ' Udviklingen år for år finder du under Udvikling: vælg »Købt pr. år« og »Fordel på: Forhandler«.' }) + '</div>';
+  return h;
 };
 P.udvikling = function () {
   const v = ui('udv', 'udvikling');

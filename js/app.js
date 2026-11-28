@@ -8,7 +8,7 @@ const PAGES = [
   ['overblik', 'Overblik'], ['samling', 'Samling'], ['udforsk', 'Udforsk'], ['udvikling', 'Udvikling & værdi'], ['lab', 'Cellar Lab'], '-', ['vinkort', 'Vinkort'], ['ai', 'Sommelier']
 ];
 /* Undersider samlet under én fane: side → [fane, ui-nøgle] */
-const SUB = { geografi: ['udforsk', 'uf'], druer: ['udforsk', 'uf'], producenter: ['udforsk', 'uf'], vaerdi: ['udvikling', 'udv'], mad: ['ai', 'ai_v'], spoerg: ['ai', 'ai_v'], analyse: ['ai', 'ai_v'], aar: ['ai', 'ai_v'] };
+const SUB = { geografi: ['udforsk', 'uf'], druer: ['udforsk', 'uf'], producenter: ['udforsk', 'uf'], forhandlere: ['udforsk', 'uf'], vaerdi: ['udvikling', 'udv'], mad: ['ai', 'ai_v'], spoerg: ['ai', 'ai_v'], analyse: ['ai', 'ai_v'], aar: ['ai', 'ai_v'] };
 
 /* ---------------------------------------------------------------- datakilder */
 
@@ -16,6 +16,13 @@ A.load = async function () {
   const s = K.settings();
   A.notice = '';
   if (s.syncUrl && s.syncKey) {
+    // Vis straks de senest hentede data, og hent nye i baggrunden; siden tegnes kun om, hvis noget har ændret sig.
+    const cached = K.store.get('lastPayload', null);
+    if (cached && cached.tables) {
+      A.usePayload(cached, true, true);
+      A.revalidate(cached);
+      return;
+    }
     try {
       $('src-line').textContent = 'Henter fra CellarTracker-synk …';
       const res = await fetch(s.syncUrl + (s.syncUrl.indexOf('?') >= 0 ? '&' : '?') + 'key=' + encodeURIComponent(s.syncKey), { redirect: 'follow' });
@@ -49,8 +56,25 @@ A.load = async function () {
   A.setDb(K.build({ List: '' }));
 };
 
-A.usePayload = function (p, live) {
-  A.src = { mode: 'sync', live: live, status: p.status || {}, ai: !!p.ai, next: p.nextSync, pendingList: p.pendingList };
+A.payloadUrl = function () { const s = K.settings(); return s.syncUrl + (s.syncUrl.indexOf('?') >= 0 ? '&' : '?') + 'key=' + encodeURIComponent(s.syncKey); };
+A.revalidate = async function (cached) {
+  try {
+    const res = await fetch(A.payloadUrl(), { redirect: 'follow' });
+    const p = await res.json();
+    if (!p.ok) throw new Error(p.error || 'Ukendt fejl');
+    const sig = function (x) { return JSON.stringify([x.status, (x.history || []).length, x.pendingList, x.ai, Object.keys(x.tables || {}).map(function (k) { return (x.tables[k] || '').length; })]); };
+    const changed = sig(p) !== sig(cached);
+    K.store.set('lastPayload', p);
+    if (changed) { A.usePayload(p, true); return; }
+    A.src.refreshing = false; A.src.ai = !!p.ai; $('src-line').textContent = A.sourceText();
+  } catch (e) {
+    A.src.refreshing = false; A.src.live = false;
+    A.notice = 'Kunne ikke hente nye data fra synkroniseringen (' + (e.message || e) + '). Viser de senest hentede.';
+    A.refresh();
+  }
+};
+A.usePayload = function (p, live, refreshing) {
+  A.src = { mode: 'sync', live: live, refreshing: !!refreshing, status: p.status || {}, ai: !!p.ai, next: p.nextSync, pendingList: p.pendingList };
   A.history = p.history || [];
   A.catalog = p.catalog || {};
   A.log = p.log || [];
@@ -66,7 +90,7 @@ A.setDb = function (db) {
 
 A.sourceText = function () {
   const s = A.src;
-  if (s.mode === 'sync') return (s.live ? 'Synk fra CellarTracker' : 'Synk – ikke opdateret') + ' · ' + K.date(s.status && s.status.lastSuccess, true);
+  if (s.mode === 'sync') return (s.refreshing ? 'Opdaterer …' : s.live ? 'Synk fra CellarTracker' : 'Synk – ikke opdateret') + ' · ' + K.date(s.status && s.status.lastSuccess, true);
   if (s.mode === 'local') return 'Importeret fil · ' + K.date(s.imported, true);
   if (s.mode === 'demo') return 'Forhåndsvisning · eksport ' + K.date(s.imported);
   return 'Ingen data endnu';
