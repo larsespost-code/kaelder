@@ -364,8 +364,17 @@ A.syncNow = async function () {
 };
 A.post = async function (body) {
   const s = K.settings();
-  const res = await fetch(s.syncUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ key: s.syncKey }, body)) });
-  return res.json();
+  // Et AI-kald kan tage op til et par minutter (to modeller efter hinanden); derefter gives op med en tydelig besked.
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctl ? setTimeout(function () { ctl.abort(); }, 170000) : 0;
+  try {
+    const res = await fetch(s.syncUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ key: s.syncKey }, body)), signal: ctl ? ctl.signal : undefined });
+    const txt = await res.text();
+    try { return JSON.parse(txt); } catch (e) { return { ok: false, error: 'Apps Scriptet svarede ikke med data (HTTP ' + res.status + '). Tjek under Udførelser i Apps Script, om der er en fejl, og at web-appen er implementeret med adgang for »Alle«.' }; }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return { ok: false, error: 'Intet svar efter knap 3 minutter. Se under Udførelser i dit Apps Script, hvad der skete, og prøv igen.' };
+    return { ok: false, error: 'Kunne ikke kontakte dit Apps Script: ' + (err && err.message || err) };
+  } finally { if (timer) clearTimeout(timer); }
 };
 
 /* ---------------------------------------------------------------- hændelser */

@@ -86,6 +86,7 @@ function doPost(e) {
   let req = {};
   try { req = JSON.parse(e.postData.contents || '{}'); } catch (err) { return json_({ ok: false, error: 'Ugyldig forespørgsel.' }); }
   if (!authorized_(req.key)) return json_({ ok: false, error: 'Forkert eller manglende nøgle.' });
+  console.log('Forespørgsel: ' + (req.action || '?') + (req.task ? '/' + req.task : '') + ' · AI: ' + aiProvider_());
   try {
     if (req.action === 'pair') return json_(pair_(req));
     if (req.action === 'ai') return json_(ai_(req));
@@ -472,13 +473,21 @@ function geminiOnce_(model, system, messages, shape) {
   const body = {
     systemInstruction: { parts: [{ text: system + ' Svar KUN med JSON på formen ' + (shape || '{"picks":[{"id":"…","role":"klassisk|alternativ|utraditionel|andet","why":"…","caveat":"…"}],"note":"…"}') + '.' }] },
     contents: messages.map(function (m) { return { role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }; }),
-    generationConfig: { responseMimeType: 'application/json', temperature: 0.4 }
+    generationConfig: { responseMimeType: 'application/json', temperature: 0.4, thinkingConfig: { thinkingLevel: 'low' } }
   };
-  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+  const t0 = Date.now();
+  let res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { 'x-goog-api-key': apiKey }, payload: JSON.stringify(body)
   });
-  const code = res.getResponseCode();
+  let code = res.getResponseCode();
+  if (code === 400 && /thinking/i.test(res.getContentText())) { // ældre modeller kender ikke thinkingLevel
+    delete body.generationConfig.thinkingConfig;
+    res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': apiKey }, payload: JSON.stringify(body) });
+    code = res.getResponseCode();
+  }
+  console.log('Gemini ' + model + ': HTTP ' + code + ' efter ' + Math.round((Date.now() - t0) / 1000) + ' s');
   const text = res.getContentText();
   let data; try { data = JSON.parse(text); } catch (e) { data = {}; }
   if (code === 429) return { ok: false, code: 429, perDay: /PerDay/i.test(text) };
