@@ -289,7 +289,7 @@ K.build = function (tables, extras) {
       const w = wineFrom(r); const d = parseDate(pick(r, ['Consumed', 'ConsumedDate', 'Date']));
       if (!w || !d) return;
       const reason = pick(r, ['ShortType', 'ConsumptionType', 'ConsumedType', 'Reason']) || 'Ukendt';
-      db.consumed.push({ w: w, date: d, qty: K.num(pick(r, ['Quantity'])) || 1, reason: reason, drunk: /drank|drunk|drukket|consumed/i.test(reason) || reason === 'Ukendt' });
+      db.consumed.push({ w: w, date: d, qty: K.num(pick(r, ['Quantity'])) || 1, price: K.num(pick(r, ['Price'])) || 0, loc: pick(r, ['Location']) || '', reason: reason, drunk: /drank|drunk|drukket|consumed/i.test(reason) || reason === 'Ukendt' });
     });
   }
   if (tables.Notes) {

@@ -47,7 +47,7 @@ const AIT = window.AIT = {
   year: {
     system: 'Du skriver en personlig, varm og vittig årsopsummering af et vinår på dansk, i stil med en "året der gik"-rapport. ' +
       'Brug KUN tallene i data, og opfind ingen fakta om vinene. Fremhæv det overraskende og det personlige. ' +
-      'headline er en kort, fængende overskrift. intro er 2-3 sætninger. chapters er 3-5 korte kapitler med hver sin vinkel (fx køb, smag/stil, producenter og opdagelser, det drukne, rekorder). facts er 3-6 korte, sjove fakta.',
+      'headline er en kort, fængende overskrift. intro er 2-3 sætninger. chapters er 3-5 korte kapitler med hver sin vinkel (fx køb, smag/stil, producenter og opdagelser, det drukne (det, der blev drukket), rekorder). facts er 3-6 korte, sjove fakta.',
     schema: { type: 'object', properties: {
       headline: { type: 'string' }, intro: { type: 'string' },
       chapters: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, text: { type: 'string' } }, required: ['title', 'text'], additionalProperties: false } },

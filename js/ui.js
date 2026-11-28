@@ -123,7 +123,7 @@ U.niceMax = niceMax;
 /** Lodrette søjler, fx årgange. cols: [{label, v, act, tip, color}] */
 U.columns = function (cols, opts) {
   opts = opts || {};
-  const W = U.narrow() ? Math.max(280, window.innerWidth - 70) : Math.max(320, cols.length * 34 + 50), H = opts.h || 200, L = 36, B = 26, T = 10;
+  const W = U.narrow() ? Math.max(280, window.innerWidth - 70) : Math.max(opts.minW || 320, cols.length * 34 + 50), H = opts.h || 200, L = 36, B = 26, T = 10;
   const max = niceMax(Math.max.apply(null, cols.map(function (c) { return c.v; }).concat([1])));
   const bw = (W - L - 6) / cols.length;
   let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="min-width:' + (U.narrow() ? 0 : Math.min(W, 520)) + 'px;max-height:' + (H * 1.6) + 'px" role="img" aria-label="' + esc(opts.label || 'Søjlediagram') + '">';
