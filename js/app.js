@@ -461,9 +461,37 @@ window.addEventListener('hashchange', function () { const p = location.hash.slic
 })();
 
 
+/* ---------------------------------------------------------------- årsslider */
+(function () {
+  const show = function (inp) {
+    const ys = inp.dataset.years.split(','), y = ys[+inp.value], key = inp.dataset.ysl;
+    const out = inp.parentNode.querySelector('output'); if (out) out.textContent = y;
+    if (inp.dataset.frames) {
+      A.ui[key] = +y;
+      const fr = document.querySelector('[data-frames-of="' + key + '"]');
+      if (fr) fr.querySelectorAll('[data-frame]').forEach(function (f) { f.hidden = f.dataset.frame !== y; });
+    }
+    return y;
+  };
+  document.addEventListener('input', function (e) { const t = e.target; if (t.dataset && t.dataset.ysl) show(t); });
+  document.addEventListener('change', function (e) { const t = e.target; if (t.dataset && t.dataset.ysl && !t.dataset.frames) { A.ui[t.dataset.ysl] = +show(t); A.render(); } });
+  let timer = null;
+  document.addEventListener('click', function (e) {
+    const b = e.target.closest && e.target.closest('[data-yplay]'); if (!b) return;
+    const inp = document.querySelector('[data-ysl="' + b.dataset.yplay + '"]'); if (!inp) return;
+    if (timer) { clearInterval(timer); timer = null; b.textContent = '▶'; return; }
+    if (+inp.value >= +inp.max) inp.value = 0;
+    b.textContent = '❚❚'; show(inp);
+    timer = setInterval(function () {
+      if (!document.body.contains(inp) || +inp.value >= +inp.max) { clearInterval(timer); timer = null; b.textContent = '▶'; return; }
+      inp.value = +inp.value + 1; show(inp);
+    }, 700);
+  });
+})();
+
 /* ---------------------------------------------------------------- swipe mellem fanerne (som i Blindervenner-dashboardet) */
 (function () {
-  const NO = '.chart,.hml,input,select,textarea,.seg,.toolbar,.chips,.drawer,#pop';
+  const NO = '.chart,.hml,input,select,textarea,.seg,.toolbar,.chips,.drawer,#pop,.ysl';
   // tabeller og lister blokerer kun swipe, hvis de faktisk kan rulle sidelæns
   P.swipeBlocked = function (t) {
     if (t.closest(NO)) return true;

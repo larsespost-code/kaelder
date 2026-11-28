@@ -35,6 +35,14 @@ U.kpis = function (list) {
   }).join('') + '</div>';
 };
 
+/* årsslider: træk for at bladre gennem årene. Med billeder (frames) skiftes uden at tegne siden om. */
+U.yearSlider = function (key, years, current, opts) {
+  opts = opts || {};
+  const i = Math.max(0, years.indexOf(current));
+  return '<div class="ysl" data-ysl-wrap="' + esc(key) + '">' + (opts.play !== false && years.length > 2 ? '<button type="button" class="yplay" data-yplay="' + esc(key) + '" aria-label="Afspil årene">▶</button>' : '') +
+    '<input type="range" min="0" max="' + (years.length - 1) + '" step="1" value="' + i + '" data-ysl="' + esc(key) + '" data-years="' + years.join(',') + '"' + (opts.frames ? ' data-frames="1"' : '') + ' aria-label="Vælg år">' +
+    '<output class="num">' + esc(String(opts.label ? opts.label(years[i]) : years[i])) + '</output></div>';
+};
 U.seg = function (name, options, current) {
   return '<div class="seg" role="group">' + options.map(function (o) {
     return '<button type="button" data-seg="' + esc(name) + '" data-val="' + esc(o[0]) + '" class="' + (o[0] === current ? 'on' : '') + '" aria-pressed="' + (o[0] === current) + '">' + esc(o[1]) + '</button>';

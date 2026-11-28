@@ -690,10 +690,14 @@ P.udvMain = function () {
   const py = +ui('ud_y', years[years.length - 1]);
   const yy = years.indexOf(py) >= 0 ? py : years[years.length - 1];
   // i indeværende år viser beholdningsperspektivet de faktiske flasker i kælderen nu
-  const live = pv === 'hold' && yy === nowY;
+  // én lagkage pr. år; slideren skifter mellem dem uden at tegne siden om
   const liveV = function (k) { return A.view.filter(function (i) { const kk = get(i); return k === '…' ? shown.indexOf(kk) < 0 : kk === k; }).reduce(function (a, i) { return a + i.qty; }, 0); };
-  const parts = allKeys.map(function (k, i) { return { name: nm(k), v: live ? liveV(k) : val(yy, k), color: color(k, i) }; });
-  h += '<div class="grid g2 section">' + panel(live ? 'Fordeling nu' : 'Fordeling ' + yy, U.pie(parts, { label: 'Fordeling ' + yy }), { tools: U.select('ud_y', years.slice().reverse().map(function (y) { return [String(y), String(y)]; }), String(yy)), def: live ? K.n0(K.sum(A.view)) + ' flasker i kælderen i dag.' : K.n0(ytot(yy)) + ' ' + label + '.' });
+  const frames = years.map(function (y) {
+    const live = pv === 'hold' && y === nowY;
+    const parts = allKeys.map(function (k, i) { return { name: nm(k), v: live ? liveV(k) : val(y, k), color: color(k, i) }; });
+    return '<div data-frame="' + y + '"' + (y === yy ? '' : ' hidden') + '><div class="faint" style="margin:-4px 0 10px">' + (live ? 'Nu: ' + K.n0(K.sum(A.view)) + ' flasker i kælderen i dag.' : y + ': ' + K.n0(ytot(y)) + ' ' + label + '.') + '</div>' + U.pie(parts, { label: 'Fordeling ' + y }) + '</div>';
+  }).join('');
+  h += '<div class="grid g2 section">' + panel('Fordeling', U.yearSlider('ud_y', years, yy, { frames: true }) + '<div data-frames-of="ud_y">' + frames + '</div>', { def: 'Træk i slideren, eller tryk ▶ for at se fordelingen ændre sig år for år.' });
   // tabel med andel pr. år
   const tb = '<div class="tw"><table class="dv"><thead><tr><th></th>' + years.slice(U.narrow() ? -3 : -6).map(function (y) { return '<th class="r">' + y + '</th>'; }).join('') + '</tr></thead><tbody>' +
     allKeys.map(function (k) { return '<tr><td>' + esc(nm(k)) + '</td>' + years.slice(U.narrow() ? -3 : -6).map(function (y) { const t = ytot(y); return '<td class="r num"' + U.tipAttr(nm(k) + ' ' + y + ': ' + val(y, k) + ' af ' + t + ' fl.') + '>' + (t ? K.n0(val(y, k) / t * 100) + ' %' : '–') + '</td>'; }).join('') + '</tr>'; }).join('') +
@@ -1679,7 +1683,7 @@ P.vinaar = function () {
   const years = Array.from(new Set(A.db.purchases.map(function (p) { return p.date.getFullYear(); }))).sort(function (a, b) { return b - a; });
   const y = +ui('yr_y', years[0]);
   const s = P.yearStats(y);
-  h += '<div class="toolbar"><label class="inl">År ' + U.select('yr_y', years.map(function (v) { return [String(v), String(v)]; }), String(y)) + '</label>' + (s.ufuldstaendigt ? '<span class="tag">året er ikke slut</span>' : '') + '</div>';
+  h += '<div class="toolbar" style="flex-wrap:nowrap">' + U.yearSlider('yr_y', years.slice().reverse(), y, { play: false }) + (s.ufuldstaendigt ? '<span class="tag">året er ikke slut</span>' : '') + '</div>';
   h += U.kpis([
     { v: K.n0(s.koebt.flasker), l: 'Købte flasker', s: s.sidste_aar.flasker ? (s.koebt.flasker >= s.sidste_aar.flasker ? '+' : '') + K.n0(s.koebt.flasker - s.sidste_aar.flasker) + ' mod ' + (y - 1) : '' },
     { v: K.money(s.koebt.vaerdi_eur), l: 'Spenderet', s: s.koebt.gns_pris_eur ? 'gns. ' + K.money(s.koebt.gns_pris_eur) + ' pr. flaske' : '' },
