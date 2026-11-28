@@ -23,7 +23,7 @@ Producentgruppen *Ganevat* samler »Jean-François Ganevat« og »Anne et Jean-F
 
 ## Sådan åbner du det
 
-Dashboardet ligger i mappen `kaelder/` og kører direkte i browseren uden server. Med GitHub Pages slået til for repositoriet er adressen:
+Dashboardet kører direkte i browseren uden server. Med GitHub Pages slået til for repositoriet er adressen:
 
 ```
 https://larsespost-code.github.io/kaelder/
