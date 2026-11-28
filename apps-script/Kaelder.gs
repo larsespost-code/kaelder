@@ -565,3 +565,14 @@ function ai_(req) {
   if (!r.ok) return r;
   return { ok: true, out: r.out, usage: r.usage };
 }
+
+// Kør denne fra editoren for at teste forbindelsen til sprogmodellen. Loggen viser svartid og svar.
+function testAI() {
+  const t0 = Date.now();
+  const provider = aiProvider_();
+  console.log('Udbyder: ' + (provider || 'ingen nøgle fundet'));
+  if (!provider) return;
+  const msg = [{ role: 'user', content: 'Svar med JSON {"ok":true,"hilsen":"<en kort dansk hilsen>"}' }];
+  const r = provider === 'gemini' ? callGemini_('Du er en testassistent.', msg, '{"ok":true,"hilsen":"…"}') : callClaude_('Du er en testassistent. Svar kun med JSON.', msg, { type: 'object', properties: { ok: { type: 'boolean' }, hilsen: { type: 'string' } }, required: ['ok', 'hilsen'], additionalProperties: false });
+  console.log('Svar efter ' + Math.round((Date.now() - t0) / 1000) + ' s: ' + JSON.stringify(r));
+}
