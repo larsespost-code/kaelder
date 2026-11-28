@@ -321,7 +321,7 @@ U.heat = function (items, rdim, cdim, opts) {
 U.pie = function (parts, opts) {
   opts = opts || {};
   const tot = parts.reduce(function (a, p) { return a + p.v; }, 0);
-  if (!tot) return '<div class="empty">Ingen flasker.</div>';
+  if (!tot) return opts.part === 'legend' ? '' : '<div class="empty">Ingen flasker.</div>';
   const R = 92, r = 54, c = 100;
   let a0 = -Math.PI / 2, s = '<svg viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="' + esc(opts.label || 'Fordeling') + '" style="flex:none;max-width:100%">';
   parts.forEach(function (p) {
@@ -341,6 +341,8 @@ U.pie = function (parts, opts) {
   const leg = '<div style="display:flex;flex-direction:column;gap:8px;min-width:0;flex:' + (U.narrow() ? '1 1 100%' : '1 1 220px') + '">' + parts.filter(function (p) { return p.v; }).map(function (p) {
     return '<div style="display:grid;grid-template-columns:12px minmax(0,1fr) auto auto;gap:8px;align-items:center;font-size:15px"><span class="sw" style="background:' + p.color + '"></span><span style="font-weight:600;line-height:1.25">' + esc(p.name) + '</span><span class="num faint">' + K.n0(p.v) + '</span><span class="num" style="min-width:52px;text-align:right">' + K.pct(p.v / tot) + '</span></div>';
   }).join('') + '</div>';
+  if (opts.part === 'chart') return '<div style="display:flex;justify-content:center">' + s + '</div>';
+  if (opts.part === 'legend') return leg;
   return '<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:center">' + s + leg + '</div>';
 };
 

@@ -357,22 +357,25 @@ P.grapeWheel = function (it) {
   const tn = +ui('dr_pn', 10);
   const rk = K.rank(it, 'grape'); const keys = rk.slice(0, tn).map(function (r) { return r.key; });
   const col = {}; keys.forEach(function (k, i) { col[k] = U.color('grape', k, i); });
-  const mk = function (m, total) {
+  const mk = function (m, part) {
     const parts = keys.map(function (k) { return { name: K.dimName('grape', k), v: m.get(k) || 0, color: col[k] }; });
     let rest = 0, nr = 0; m.forEach(function (q, k) { if (keys.indexOf(k) < 0) { rest += q; nr++; } });
     if (rest) parts.push({ name: 'Øvrige (' + nr + ' druer)', v: rest, color: 'var(--line-2)' });
-    return U.pie(parts, { label: 'Druer' });
+    return U.pie(parts, { label: 'Druer', part: part });
   };
   const nowM = new Map(); rk.forEach(function (r) { nowM.set(r.key, r.v); });
   const hist = P.holdByYear('grape');
-  const tools = '<span class="faint" style="margin-right:6px">Top</span>' + U.seg('dr_pn', [['6', '6'], ['8', '8'], ['10', '10'], ['12', '12']], String(tn));
+  const tools = '<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><span class="faint">Top</span>' + U.seg('dr_pn', [['6', '6'], ['8', '8'], ['10', '10'], ['12', '12']], String(tn)) + '</span>';
   if (!hist) return panel('Druer i kælderen nu', mk(nowM), { tools: tools, def: K.n0(K.sum(it)) + ' flasker.' });
   const labels = hist.map(function (x) { return String(x.y); }).concat(['Nu']);
   const cur = ui('dr_y', 'Nu');
-  const frames = hist.map(function (x) { let t = 0; x.m.forEach(function (q) { t += q; }); return { k: String(x.y), html: '<div class="faint" style="margin:-4px 0 10px">Ved udgangen af ' + x.y + ': ' + K.n0(t) + ' flasker.</div>' + mk(x.m) }; })
-    .concat([{ k: 'Nu', html: '<div class="faint" style="margin:-4px 0 10px">I dag: ' + K.n0(K.sum(it)) + ' flasker.</div>' + mk(nowM) }]);
-  return panel('Druer i kælderen', U.yearSlider('dr_y', labels, labels.indexOf(String(cur)) >= 0 ? String(cur) : 'Nu', { frames: true }) +
-    '<div data-frames-of="dr_y">' + frames.map(function (f) { return '<div data-frame="' + f.k + '"' + (f.k === (labels.indexOf(String(cur)) >= 0 ? String(cur) : 'Nu') ? '' : ' hidden') + '>' + f.html + '</div>'; }).join('') + '</div>',
+  const sel = labels.indexOf(String(cur)) >= 0 ? String(cur) : 'Nu';
+  const fr = hist.map(function (x) { let t = 0; x.m.forEach(function (q) { t += q; }); return { k: String(x.y), cap: 'Ved udgangen af ' + x.y + ': ' + K.n0(t) + ' flasker.', m: x.m }; })
+    .concat([{ k: 'Nu', cap: 'I dag: ' + K.n0(K.sum(it)) + ' flasker.', m: nowM }]);
+  const grp = function (fn) { return '<div data-frames-of="dr_y">' + fr.map(function (f) { return '<div data-frame="' + f.k + '"' + (f.k === sel ? '' : ' hidden') + '>' + fn(f) + '</div>'; }).join('') + '</div>'; };
+  // slideren sidder under hjulet, så fingeren ikke dækker det, man kigger på
+  return panel('Druer i kælderen', grp(function (f) { return '<div class="faint" style="margin:-4px 0 10px">' + f.cap + '</div>' + mk(f.m, 'chart'); }) +
+    U.yearSlider('dr_y', labels, sel, { frames: true }) + grp(function (f) { return mk(f.m, 'legend'); }),
     { tools: tools, def: 'Træk i slideren, eller tryk ▶ for at se, hvordan druerne i kælderen har ændret sig. Farverne følger de største druer i dag.' });
 };
 P.druer = function () {
@@ -753,12 +756,16 @@ P.udvMain = function () {
   // i indeværende år viser beholdningsperspektivet de faktiske flasker i kælderen nu
   // én lagkage pr. år; slideren skifter mellem dem uden at tegne siden om
   const liveV = function (k) { return A.view.filter(function (i) { const kk = get(i); return k === '…' ? shown.indexOf(kk) < 0 : kk === k; }).reduce(function (a, i) { return a + i.qty; }, 0); };
-  const frames = years.map(function (y) {
+  const fA = [], fB = [];
+  years.forEach(function (y) {
     const live = pv === 'hold' && y === nowY;
     const parts = allKeys.map(function (k, i) { return { name: nm(k), v: live ? liveV(k) : val(y, k), color: color(k, i) }; });
-    return '<div data-frame="' + y + '"' + (y === yy ? '' : ' hidden') + '><div class="faint" style="margin:-4px 0 10px">' + (live ? 'Nu: ' + K.n0(K.sum(A.view)) + ' flasker i kælderen i dag.' : y + ': ' + K.n0(ytot(y)) + ' ' + label + '.') + '</div>' + U.pie(parts, { label: 'Fordeling ' + y }) + '</div>';
-  }).join('');
-  h += '<div class="grid g2 section">' + panel('Fordeling', U.yearSlider('ud_y', years, yy, { frames: true }) + '<div data-frames-of="ud_y">' + frames + '</div>', { def: 'Træk i slideren, eller tryk ▶ for at se fordelingen ændre sig år for år.' });
+    const hid = y === yy ? '' : ' hidden';
+    fA.push('<div data-frame="' + y + '"' + hid + '><div class="faint" style="margin:-4px 0 10px">' + (live ? 'Nu: ' + K.n0(K.sum(A.view)) + ' flasker i kælderen i dag.' : y + ': ' + K.n0(ytot(y)) + ' ' + label + '.') + '</div>' + U.pie(parts, { label: 'Fordeling ' + y, part: 'chart' }) + '</div>');
+    fB.push('<div data-frame="' + y + '"' + hid + '>' + U.pie(parts, { part: 'legend' }) + '</div>');
+  });
+  // slideren sidder under hjulet, så fingeren ikke dækker det, man kigger på
+  h += '<div class="grid g2 section">' + panel('Fordeling', '<div data-frames-of="ud_y">' + fA.join('') + '</div>' + U.yearSlider('ud_y', years, yy, { frames: true }) + '<div data-frames-of="ud_y">' + fB.join('') + '</div>', { def: 'Træk i slideren, eller tryk ▶ for at se fordelingen ændre sig år for år.' });
   // tabel med andel pr. år
   const tb = '<div class="tw"><table class="dv"><thead><tr><th></th>' + years.slice(U.narrow() ? -3 : -6).map(function (y) { return '<th class="r">' + y + '</th>'; }).join('') + '</tr></thead><tbody>' +
     allKeys.map(function (k) { return '<tr><td>' + esc(nm(k)) + '</td>' + years.slice(U.narrow() ? -3 : -6).map(function (y) { const t = ytot(y); return '<td class="r num"' + U.tipAttr(nm(k) + ' ' + y + ': ' + val(y, k) + ' af ' + t + ' fl.') + '>' + (t ? K.n0(val(y, k) / t * 100) + ' %' : '–') + '</td>'; }).join('') + '</tr>'; }).join('') +

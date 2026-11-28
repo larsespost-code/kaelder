@@ -516,8 +516,7 @@ document.addEventListener('change', function (e) { if (e.target.id === 'fv-nv' |
     svg.querySelector('.dval').textContent = svg.querySelectorAll('.dl')[v].textContent;
     el.setAttribute('aria-valuenow', v);
     const key = el.dataset.dial; A.ui[key] = v;
-    const fr = document.querySelector('[data-frames-of="' + key + '"]');
-    if (fr) fr.querySelectorAll('[data-frame]').forEach(function (f) { f.hidden = +f.dataset.frame !== v; });
+    document.querySelectorAll('[data-frames-of="' + key + '"]').forEach(function (fr) { fr.querySelectorAll(':scope > [data-frame]').forEach(function (f) { f.hidden = +f.dataset.frame !== v; }); });
   };
   const fromPoint = function (el, px, py) {
     const b = el.querySelector('svg').getBoundingClientRect(), k = S / b.width;
@@ -553,8 +552,7 @@ document.addEventListener('change', function (e) { if (e.target.id === 'fv-nv' |
     const out = inp.parentNode.querySelector('output'); if (out) out.textContent = y;
     if (inp.dataset.frames) {
       A.ui[key] = isNaN(+y) ? y : +y;
-      const fr = document.querySelector('[data-frames-of="' + key + '"]');
-      if (fr) fr.querySelectorAll('[data-frame]').forEach(function (f) { f.hidden = f.dataset.frame !== y; });
+      document.querySelectorAll('[data-frames-of="' + key + '"]').forEach(function (fr) { fr.querySelectorAll(':scope > [data-frame]').forEach(function (f) { f.hidden = f.dataset.frame !== y; }); });
     }
     return y;
   };
