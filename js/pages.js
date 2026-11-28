@@ -97,9 +97,24 @@ P.miniHistory = function () {
 
 /* ================================================================ MIN SAMLING */
 
+/* lokationsvælger: alle, weekend eller én/flere lokationer (styrer det globale lokationsfilter) */
+P.locChips = function (title) {
+  if (!A.db.hasLoc) return '';
+  const cur = K.filters.dims.location && K.filters.dims.location.mode === 'in' ? K.filters.dims.location.vals : new Set();
+  const wkl = (K.settings().weekendLocations || []).filter(function (l) { return A.db.locations.indexOf(l) >= 0; });
+  const wkOn = wkl.length && cur.size === wkl.length && wkl.every(function (l) { return cur.has(l); });
+  const cnt = {}; A.all.forEach(function (i) { if (i.loc) cnt[i.loc] = (cnt[i.loc] || 0) + i.qty; });
+  const wkN = wkl.reduce(function (a, l) { return a + (cnt[l] || 0); }, 0);
+  const b = function (on, loc, label, n) { return '<button type="button" class="fbtn' + (on ? ' loc' : '') + '" data-act="mad-loc" data-loc="' + e(loc) + '" aria-pressed="' + !!on + '">' + e(label) + (n !== undefined ? ' <span class="faint" style="font-weight:400">' + n + '</span>' : '') + '</button>'; };
+  const locs = A.db.locations.filter(Boolean).sort(function (x, y) { return (cnt[y] || 0) - (cnt[x] || 0); });
+  return (title ? '<div class="eyebrow" style="margin-bottom:6px">' + title + '</div>' : '') + '<div class="chiprow">' +
+    b(!cur.size, '*', 'Alle', K.sum(A.all)) + (wkl.length ? b(wkOn, '#wk', 'Weekend', wkN) : '') +
+    locs.map(function (l) { return b(!wkOn && cur.has(l), l, l, cnt[l] || 0); }).join('') + '</div>';
+};
 P.samling = function () {
   let h = head('Min samling', filterNote(),
     '<button class="btn" data-act="wl-view">Vinkort</button>');
+  h += P.locChips('');
   h += '<div class="toolbar"><span class="sbox"><input type="search" id="samling-q" placeholder="Søg i ' + K.n0(U.wineRows(A.view).length) + ' vine …" value="' + e(ui('q', '')) + '"><button type="button" class="sclear" id="samling-clear" aria-label="Ryd søgning"' + (ui('q', '') ? '' : ' hidden') + '>×</button></span>' +
     '<label class="inl">Sortér ' + U.select('srt2', [['producer', 'Producent'], ['cls', 'Type'], ['loc', 'Lokation'], ['country', 'Land'], ['value', 'Værdi'], ['qty', 'Antal'], ['vintage', 'Årgang']].filter(function (o) { return o[0] !== 'loc' || A.db.hasLoc; }), ui('srt2', 'producer')) + '</label>' +
     '<button class="btn sm" data-seg="srt_rev" data-val="' + (ui('srt_rev', '') ? '' : '1') + '" title="Vend rækkefølgen" aria-label="Vend rækkefølgen">' + (ui('srt_rev', '') ? '↑ Omvendt' : '↓ Normal') + '</button></div>';
@@ -1116,15 +1131,7 @@ P.mad = function () {
   if (!A.src.ai) return h + '<div class="note">Synkroniseringen kører, men der er ingen API-nøgle. Tilføj scriptegenskaben <span class="mono">GEMINI_API_KEY</span> (gratis) eller <span class="mono">ANTHROPIC_API_KEY</span> i dit Apps Script-projekt, og genindlæs siden.</div>';
   const chat = A.chat = A.chat || [];
   const n = U.wineRows(A.view).length;
-  if (A.db.hasLoc) {
-    const cur = K.filters.dims.location && K.filters.dims.location.mode === 'in' ? K.filters.dims.location.vals : new Set();
-    const wkl = (K.settings().weekendLocations || []).filter(function (l) { return A.db.locations.indexOf(l) >= 0; });
-    const wkOn = wkl.length && cur.size === wkl.length && wkl.every(function (l) { return cur.has(l); });
-    h += '<div class="eyebrow" style="margin-bottom:6px">Hvor skal vinen komme fra?</div><div class="toolbar" style="gap:6px">' +
-      '<button type="button" class="fbtn' + (cur.size ? '' : ' loc') + '" data-act="mad-loc" data-loc="*">Alle lokationer</button>' +
-      (wkl.length ? '<button type="button" class="fbtn' + (wkOn ? ' loc' : '') + '" data-act="mad-loc" data-loc="#wk">Weekend</button>' : '') +
-      A.db.locations.filter(Boolean).map(function (l) { return '<button type="button" class="fbtn' + (cur.has(l) ? ' loc' : '') + '" data-act="mad-loc" data-loc="' + e(l) + '" aria-pressed="' + cur.has(l) + '">' + e(l) + '</button>'; }).join('') + '</div>';
-  }
+  h += P.locChips('Hvor skal vinen komme fra?');
   h += '<div class="note" style="margin-bottom:16px">Søger blandt <b>' + n + ' vinposter</b> (' + K.n0(K.sum(A.view)) + ' fl.) · ' + e(K.activeFilterCount() ? P.filterDesc() : 'hele samlingen') + (A.db.hasLoc ? '' : ' · lokation kendes ikke, så fysisk placering kan ikke garanteres') + '. Justér filtrene foroven for at afgrænse.</div>';
   h += '<div class="chat">' + chat.map(function (m) {
     if (m.role === 'user') return '<div class="msg u">' + e(m.text) + '</div>';
@@ -1260,7 +1267,7 @@ P.act = function (act, t, ev) {
     }
     case 'cfg-clear': K.saveSettings({ syncUrl: '', syncKey: '' }); K.store.del('lastPayload'); A.load().then(function () { A.refresh(); }); break;
     case 'cfg-wk': { const v = []; document.querySelectorAll('[data-act="cfg-wk"]').forEach(function (b) { if (b.checked) v.push(b.value); }); K.saveSettings({ weekendLocations: v }); if (s.syncUrl) A.post({ action: 'settings', settings: { weekendLocations: v } }).catch(function () { }); A.renderFilters(); } break;
-    case 'mad-loc': { const l = t.dataset.loc; const cur = K.filters.dims.location; const vals = cur && cur.mode === 'in' ? new Set(cur.vals) : new Set(); if (l === '*') vals.clear(); else if (l === '#wk') { vals.clear(); (K.settings().weekendLocations || []).forEach(function (x) { if (A.db.locations.indexOf(x) >= 0) vals.add(x); }); } else if (vals.has(l)) vals.delete(l); else vals.add(l); A.setFilter('location', vals, 'in'); } break;
+    case 'mad-loc': { const l = t.dataset.loc; const cur = K.filters.dims.location; const vals = cur && cur.mode === 'in' ? new Set(cur.vals) : new Set(); if (l === '*') vals.clear(); else if (l === '#wk') { vals.clear(); (K.settings().weekendLocations || []).forEach(function (x) { if (A.db.locations.indexOf(x) >= 0) vals.add(x); }); } else { const wk = (K.settings().weekendLocations || []).filter(function (x) { return A.db.locations.indexOf(x) >= 0; }); if (wk.length && vals.size === wk.length && wk.every(function (x) { return vals.has(x); })) vals.clear(); if (vals.has(l)) vals.delete(l); else vals.add(l); } A.setFilter('location', vals, 'in'); } break;
     case 'cfg-cur': K.saveSettings({ currency: t.value }); A.refresh(); break;
     case 'cfg-rate': K.saveSettings({ dkkRate: +t.value || 7.46 }); A.refresh(); break;
     case 'alias-add': case 'alias-del': {

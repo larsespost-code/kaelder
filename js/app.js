@@ -576,7 +576,7 @@ document.addEventListener('change', function (e) { if (e.target.id === 'fv-nv' |
 
 /* ---------------------------------------------------------------- swipe mellem fanerne (som i Blindervenner-dashboardet) */
 (function () {
-  const NO = '.chart,.hml,input,select,textarea,.seg,.toolbar,.chips,.drawer,#pop,.ysl,.dial';
+  const NO = '.chart,.hml,input,select,textarea,.seg,.toolbar,.chips,.drawer,#pop,.ysl,.dial,.chiprow';
   // tabeller og lister blokerer kun swipe, hvis de faktisk kan rulle sidelæns
   P.swipeBlocked = function (t) {
     if (t.closest(NO)) return true;
