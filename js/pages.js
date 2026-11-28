@@ -83,7 +83,7 @@ P.miniHistory = function () {
 P.samling = function () {
   let h = head('Min samling', filterNote(),
     '<button class="btn" data-act="wl-view">Vinkort</button>');
-  h += '<div class="toolbar"><input type="search" id="samling-q" placeholder="Søg i ' + K.n0(U.wineRows(A.view).length) + ' vine …" value="' + e(ui('q', '')) + '" style="flex:1;min-width:180px;max-width:420px">' +
+  h += '<div class="toolbar"><span class="sbox"><input type="search" id="samling-q" placeholder="Søg i ' + K.n0(U.wineRows(A.view).length) + ' vine …" value="' + e(ui('q', '')) + '"><button type="button" class="sclear" id="samling-clear" aria-label="Ryd søgning"' + (ui('q', '') ? '' : ' hidden') + '>×</button></span>' +
     '<label class="inl">Sortér ' + U.select('srt2', [['producer', 'Producent'], ['cls', 'Type'], ['loc', 'Lokation'], ['country', 'Land'], ['value', 'Værdi'], ['qty', 'Antal'], ['vintage', 'Årgang']].filter(function (o) { return o[0] !== 'loc' || A.db.hasLoc; }), ui('srt2', 'producer')) + '</label>' +
     '<button class="btn sm" data-seg="srt_rev" data-val="' + (ui('srt_rev', '') ? '' : '1') + '" title="Vend rækkefølgen" aria-label="Vend rækkefølgen">' + (ui('srt_rev', '') ? '↑ Omvendt' : '↓ Normal') + '</button></div>';
   h += '<div id="samling-tbl">' + P.samlingTable() + '</div>';
@@ -129,7 +129,7 @@ P.samlingFlat = function (it, sort, rev) {
       '<td class="r num">' + (w.nv ? 'NV' : w.vintage) + '</td><td class="xm">' + e(w.cls) + '</td>' + (A.db.hasLoc ? '<td class="xm">' + e(locTxt) + '</td>' : '<td class="xm"></td>') +
       '<td class="r num"><b>' + o.qty + '</b></td><td class="r num xm">' + (o.val ? K.money(o.val) : '–') + '</td></tr>';
   });
-  return '<div class="faint" style="margin:0 0 8px">' + K.n0(list.length) + ' vine · ' + K.n0(tq) + ' flasker</div>' +
+  return '<div class="faint" style="margin:0 0 8px">' + K.n0(list.length) + ' vine · ' + K.n0(tq) + ' flasker' + (ui('q', '') ? ' · <button type="button" class="link" onclick="var c=document.getElementById(\'samling-clear\');c&&c.click()">Vis alle vine</button>' : '') + '</div>' +
     '<div class="tw"><table class="dv sl"><thead><tr><th>Vin</th><th class="r">Årgang</th><th class="xm">Type</th><th class="xm">Lokation</th><th class="r">Antal</th><th class="r xm">Værdi</th></tr></thead><tbody>' + out + '</tbody></table></div>' +
     (list.length > 600 ? '<div class="faint" style="margin-top:6px">Viser 600 af ' + list.length + ' vine. Søg eller filtrér for at se resten.</div>' : '');
 };
@@ -1270,7 +1270,12 @@ P.madSend = async function () {
 /* efter hver visning: input-felter, der ikke skal gen-tegne hele siden */
 P.after = function () {
   const q = document.getElementById('samling-q');
-  if (q) { q.addEventListener('input', function () { A.ui.q = q.value; U.resetReg(); document.getElementById('samling-tbl').innerHTML = P.samlingTable(); }); }
+  if (q) {
+    const clr = document.getElementById('samling-clear');
+    const upd = function () { A.ui.q = q.value; if (clr) clr.hidden = !q.value; U.resetReg(); document.getElementById('samling-tbl').innerHTML = P.samlingTable(); };
+    q.addEventListener('input', upd);
+    if (clr) clr.addEventListener('click', function () { q.value = ''; upd(); q.focus(); });
+  }
   const pq = document.getElementById('pr-q');
   if (pq) { pq.addEventListener('change', function () { A.ui.pr_q = pq.value; A.render(); }); }
   const fi = document.getElementById('file-in');
