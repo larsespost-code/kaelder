@@ -1244,19 +1244,48 @@ P.askApply = function (out) {
   if (out.priceFrom || out.priceTo) f.price = [out.priceFrom || 0, out.priceTo || 1e9];
   return f;
 };
-P.askResult = function (q, idx) {
-  if (q.error) return '<div class="msg u">' + e(q.question) + '</div><div class="note bad">' + e(q.error) + '</div>';
-  const out = q.out; const f = q.f;
+P.askCompute = function (out, f) {
   const basis = out.basis || 'beholdning';
   const g = K.DIMS[out.groupBy] ? out.groupBy : '';
   const meas = ['bottles', 'wines', 'value', 'avgPrice'].indexOf(out.measure) >= 0 ? out.measure : 'bottles';
-  let items;
+  const inY = function (x) { const y = x.date.getFullYear(); return (!out.yearFrom || y >= out.yearFrom) && (!out.yearTo || y <= out.yearTo); };
+  let items, src = null, ef = null;
   if (basis === 'beholdning') items = K.apply(A.all, f);
   else {
-    const src = basis === 'koeb' ? A.db.purchases.filter(function (p) { return !isRest(p); }) : A.db.consumed;
-    const ef = K.eventFilter(f);
-    items = src.filter(function (x) { const y = x.date.getFullYear(); return (!out.yearFrom || y >= out.yearFrom) && (!out.yearTo || y <= out.yearTo); }).filter(ef).map(evItem);
+    src = basis === 'koeb' ? A.db.purchases.filter(function (p) { return !isRest(p); }) : A.db.consumed.filter(function (c) { return c.drunk; });
+    ef = K.eventFilter(f);
+    items = src.filter(inY).filter(ef).map(evItem);
   }
+  // år for år for udsnittet og for alle køb/forbrug, så udvikling og andele kan aflæses
+  let perYear = null;
+  if (src) {
+    const ys = Array.from(new Set(src.map(function (x) { return x.date.getFullYear(); }))).sort();
+    perYear = ys.map(function (y) {
+      const a = src.filter(function (x) { return x.date.getFullYear() === y; }); const m = a.filter(ef);
+      const q = function (l) { return l.reduce(function (s, x) { return s + x.qty; }, 0); };
+      const pr = m.filter(function (x) { return x.price > 0; }); const pq = q(pr);
+      return { aar: y, i_perioden: inY({ date: new Date(y, 6, 1) }), ufuldstaendigt: y === new Date().getFullYear(), flasker: q(m), alle_flasker: q(a), andel_pct: q(a) ? Math.round(1000 * q(m) / q(a)) / 10 : 0,
+        vaerdi_eur: Math.round(m.reduce(function (s, x) { return s + x.qty * (x.price || 0); }, 0)), gns_pris_eur: pq ? Math.round(10 * pr.reduce(function (s, x) { return s + x.qty * x.price; }, 0) / pq) / 10 : null };
+    });
+  }
+  return { basis: basis, g: g, meas: meas, items: items, perYear: perYear };
+};
+P.askFacts = function (q) {
+  const R = P.askCompute(q.out, q.f); const st = K.stats(R.items);
+  const fd = {}; Object.keys(q.f.dims).forEach(function (d) { fd[K.DIMS[d].label] = (q.f.dims[d].mode === 'out' ? 'undtagen ' : '') + Array.from(q.f.dims[d].vals).map(function (k) { return K.dimName(d, k); }).join(', '); });
+  const o = { forstaaet_som: { filtre: fd, aargang: q.out.vintageFrom || q.out.vintageTo ? [q.out.vintageFrom, q.out.vintageTo] : null, pris_eur: q.out.priceFrom || q.out.priceTo ? [q.out.priceFrom, q.out.priceTo] : null,
+      grundlag: { beholdning: 'flasker i kælderen nu', koeb: 'købte flasker (uden Restaurant)', forbrug: 'drukne flasker' }[R.basis], periode: q.out.yearFrom || q.out.yearTo ? [q.out.yearFrom || null, q.out.yearTo || null] : null },
+    dato: K.date(new Date()), resultat: { flasker: st.bottles, forskellige_vine: st.wines, vaerdi_eur: Math.round(st.value), gns_pris_eur: st.avg ? Math.round(st.avg * 10) / 10 : null } };
+  if (R.basis === 'beholdning') o.hele_kaelderen_flasker = K.sum(A.all);
+  if (R.perYear) o.aar_for_aar = R.perYear;
+  if (R.g) o['fordelt_paa_' + K.DIMS[R.g].label.toLowerCase()] = K.rank(R.items, R.g).slice(0, 12).map(function (r) { return { navn: r.name, flasker: r.v, vaerdi_eur: Math.round(K.value(r.items)) }; });
+  return o;
+};
+P.askResult = function (q, idx) {
+  if (q.error) return '<div class="msg u">' + e(q.question) + '</div><div class="note bad">' + e(q.error) + '</div>';
+  const out = q.out; const f = q.f;
+  const R = P.askCompute(out, f);
+  const basis = R.basis, g = R.g, meas = R.meas, items = R.items;
   const chips = [];
   Object.keys(f.dims).forEach(function (d) { chips.push(K.DIMS[d].label + (f.dims[d].mode === 'out' ? ' undtagen' : '') + ': ' + Array.from(f.dims[d].vals).map(function (k) { return K.dimName(d, k); }).join(', ')); });
   if (f.vintage) chips.push('Årgang ' + (out.vintageFrom || '') + '–' + (out.vintageTo || ''));
@@ -1267,12 +1296,19 @@ P.askResult = function (q, idx) {
   let h = '<div class="msg u">' + e(q.question) + '</div><section class="panel"><div class="ph"><h3>' + e(out.title || 'Svar') + '</h3>' +
     (basis === 'beholdning' && items.length ? '<button class="btn sm" data-act="ask-apply" data-i="' + idx + '">Brug som filter</button>' : '') + '</div>' +
     '<div class="chips" style="margin:0 0 12px">' + chips.map(function (c) { return '<span class="chip" style="padding-right:12px">' + e(c) + '</span>'; }).join('') + '</div>';
+  if (q.answer) h += '<div style="background:#1F2A37;color:var(--on-dark);border-radius:var(--r);padding:16px 18px;margin:0 0 14px;font-size:16px;line-height:1.5">' + e(q.answer.answer) +
+    ((q.answer.highlights || []).length ? '<ul style="margin:10px 0 0;padding-left:18px;font-size:14px;opacity:.9">' + q.answer.highlights.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+  else if (q.answering) h += '<div class="muted" style="margin:0 0 12px">Skriver svaret …</div>';
+  else if (q.answerError) h += '<div class="note" style="margin-bottom:12px">Tekstsvaret kunne ikke laves (' + e(q.answerError) + '). Tallene nedenfor er beregnet af dashboardet.</div>';
   if (noData) h += '<div class="note warn">' + noData + '</div>';
   else if (!items.length) h += '<div class="empty">Ingen flasker matcher.</div>';
   else {
     h += U.kpis([{ v: K.n0(st.bottles), l: basis === 'koeb' ? 'Købte flasker' : basis === 'forbrug' ? 'Drukket' : 'Flasker' }, { v: K.n0(st.wines), l: 'Forskellige vine' }, { v: K.money(st.value), l: basis === 'beholdning' ? 'Indkøbsværdi' : 'Værdi' }, { v: st.avg ? K.money(st.avg) : '–', l: 'Gns. pris' }]);
+    if (R.perYear && R.perYear.length > 1) h += '<div style="margin-top:16px"><div class="eyebrow" style="margin-bottom:6px">År for år' + (basis === 'koeb' ? ' (købte flasker)' : ' (drukne flasker)') + '</div>' +
+      U.columns(R.perYear.map(function (y) { return { label: "'" + String(y.aar).slice(2) + (y.ufuldstaendigt ? '*' : ''), v: y.flasker, tip: y.aar + ': ' + y.flasker + ' fl. · ' + y.andel_pct + ' % af alle' + (y.gns_pris_eur ? ' · gns. ' + K.money(y.gns_pris_eur) : ''), color: y.i_perioden ? 'var(--accent)' : 'var(--accent-2)' }; }), { h: 160, label: 'År for år' }) +
+      '<div class="faint" style="font-size:.78rem">Mørke søjler er den spurgte periode.' + (R.perYear.some(function (y) { return y.ufuldstaendigt; }) ? ' * = år til dato.' : '') + '</div></div>';
     if (g) h += '<div style="margin-top:16px">' + U.bars(items, g, { measure: meas, top: 12 }) + '</div>';
-    h += '<details style="margin-top:14px"' + (g ? '' : ' open') + '><summary class="link" style="cursor:pointer">Vis vinene (' + U.wineRows(items).length + ')</summary><div style="margin-top:8px">' + U.wineTable(items, { limit: 60 }) + '</div></details>';
+    h += '<details style="margin-top:14px"' + (g || (R.perYear && R.perYear.length > 1) ? '' : ' open') + '><summary class="link" style="cursor:pointer">Vis vinene (' + U.wineRows(items).length + ')</summary><div style="margin-top:8px">' + U.wineTable(items, { limit: 60 }) + '</div></details>';
   }
   if (out.note) h += '<div class="note" style="margin-top:12px">' + e(out.note) + '</div>';
   return h + usageLine(q.usage) + '</section>';
@@ -1294,7 +1330,15 @@ P.askSend = async function (q) {
   try {
     const r = await A.post({ action: 'ai', task: 'ask', question: q, payload: P.askCatalog() });
     if (!r.ok) A.askLog.push({ question: q, error: r.error });
-    else A.askLog.push({ question: q, out: r.out, usage: r.usage, f: P.askApply(r.out) });
+    else {
+      const entry = { question: q, out: r.out, usage: r.usage, f: P.askApply(r.out), answering: true };
+      A.askLog.push(entry); A.render();
+      try {
+        const a = await A.post({ action: 'ai', task: 'answer', question: q, payload: P.askFacts(entry) });
+        if (a.ok) entry.answer = a.out; else entry.answerError = a.error;
+      } catch (err2) { entry.answerError = String(err2.message || err2); }
+      entry.answering = false;
+    }
   } catch (err) { A.askLog.push({ question: q, error: 'Kunne ikke kontakte AI-tjenesten: ' + (err.message || err) }); }
   A.askBusy = false; A.render();
 };

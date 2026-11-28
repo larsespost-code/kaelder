@@ -517,6 +517,7 @@ const AI_TASKS = {
       'basis er "beholdning" for spørgsmål om hvad der står i kælderen nu, "koeb" for køb og "forbrug" for drukne flasker. ' +
       'groupBy er en dimension, hvis svaret bør fordeles (fx "hvilke producenter …"), ellers tom streng. ' +
       'Brug 0 for årgang, pris og år, der ikke er angivet. Priser er pr. flaske i euro. title er en kort dansk overskrift for svaret. ' +
+      'Ved spørgsmål om udvikling over tid (fx »de sidste tre år«, »steget«, »siden 2020«) sættes yearFrom/yearTo til perioden, og basis til koeb eller forbrug. ' +
       'note bruges kun til at sige, hvis noget i spørgsmålet ikke kan besvares med de tilgængelige data.',
     schema: { type: 'object', properties: {
       title: { type: 'string' },
@@ -526,6 +527,14 @@ const AI_TASKS = {
       groupBy: { type: 'string' }, measure: { type: 'string', enum: ['bottles', 'wines', 'value', 'avgPrice'] }, note: { type: 'string' }
     }, required: ['title', 'filters', 'vintageFrom', 'vintageTo', 'priceFrom', 'priceTo', 'basis', 'yearFrom', 'yearTo', 'groupBy', 'measure', 'note'], additionalProperties: false },
     shape: '{"title":"…","filters":[{"dim":"region","values":["France›Jura"],"exclude":false}],"vintageFrom":0,"vintageTo":0,"priceFrom":0,"priceTo":40,"basis":"beholdning|koeb|forbrug","yearFrom":0,"yearTo":0,"groupBy":"","measure":"bottles|wines|value|avgPrice","note":""}'
+  },
+  answer: {
+    system: 'Du besvarer et spørgsmål på dansk om en privat vinkælder. Du får spørgsmålet, hvordan det blev forstået (filtre), og tallene, dashboardet har beregnet. ' +
+      'Svar direkte på spørgsmålet i 2-4 sætninger, som en kyndig ven med sans for tal: giv konklusionen først, og underbyg med de vigtigste tal (fx udvikling i antal, andel af alle køb, pris). ' +
+      'Brug KUN tallene i data; opfind intet, og regn kun med de tal, der står. Er et år ufuldstændigt (indeværende år), så sig det, og sammenlign forsigtigt. ' +
+      'Er datagrundlaget tyndt, så sig det. Svarer tallene ikke på spørgsmålet, så sig ærligt, hvad de viser i stedet. highlights er 0-3 korte supplerende iagttagelser fra tallene.',
+    schema: { type: 'object', properties: { answer: { type: 'string' }, highlights: { type: 'array', items: { type: 'string' } } }, required: ['answer', 'highlights'], additionalProperties: false },
+    shape: '{"answer":"…","highlights":["…"]}'
   },
   insight: {
     system: 'Du er en skarp, nysgerrig dataanalytiker med stor vinviden. Du får nøgletal år for år om en privat vinsamlings køb, forbrug og sammensætning. ' +
