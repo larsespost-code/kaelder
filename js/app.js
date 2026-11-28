@@ -218,12 +218,13 @@ A.openPop = function (anchor, dim) {
   if (dim === '#vintage') {
     const ys = A.all.filter(function (i) { return !i.w.nv; }).map(function (i) { return i.w.vintage; });
     const lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys);
-    h = '<div class="ph2"><b>Årgang</b><div style="display:flex;gap:8px;align-items:center"><input type="number" id="fv-a" value="' + (f.vintage ? f.vintage[0] : lo) + '" style="width:90px"> – <input type="number" id="fv-b" value="' + (f.vintage ? f.vintage[1] : hi) + '" style="width:90px"></div>' +
+    h = '<div class="ph2"><b>Årgang</b>' + A.range2('v', lo, hi, 1, f.vintage ? f.vintage[0] : lo, f.vintage ? f.vintage[1] : hi) +
       '<label class="inl"><input type="checkbox" id="fv-nv"' + (f.nv ? ' checked' : '') + '> Medtag vine uden årgang (NV)</label></div>' +
       '<div class="pf"><button class="link" data-popclear="#vintage">Ryd</button><button class="btn sm pri" data-popapply="#vintage">Anvend</button></div>';
   } else if (dim === '#price') {
-    h = '<div class="ph2"><b>Pris pr. flaske (€)</b><div style="display:flex;gap:8px;align-items:center"><input type="number" id="fp-a" value="' + (f.price ? f.price[0] : '') + '" placeholder="fra" style="width:90px"> – <input type="number" id="fp-b" value="' + (f.price ? f.price[1] : '') + '" placeholder="til" style="width:90px"></div>' +
-      '<label class="inl"><input type="checkbox" id="fp-z"' + (f.zeroPrice ? ' checked' : '') + '> Medtag flasker uden registreret pris</label><span class="faint" style="font-size:.78rem">Intervallet gælder registreret indkøbspris i EUR.</span></div>' +
+    const cap = A.priceCap();
+    h = '<div class="ph2"><b>Pris pr. flaske</b>' + A.range2('p', 0, cap, 5, f.price ? Math.min(f.price[0], cap) : 0, f.price ? Math.min(f.price[1], cap) : cap) +
+      '<label class="inl"><input type="checkbox" id="fp-z"' + (f.zeroPrice ? ' checked' : '') + '> Medtag flasker uden registreret pris</label><span class="faint" style="font-size:.78rem">Registreret indkøbspris. Står højre håndtag helt ude, er der intet loft.</span></div>' +
       '<div class="pf"><button class="link" data-popclear="#price">Ryd</button><button class="btn sm pri" data-popapply="#price">Anvend</button></div>';
   } else if (dim === '#more') {
     h = '<div class="ph2"><b>Flere filtre</b></div><div class="opts">' + FILTER_MORE.filter(function (d) { return K.dimsAvailable(A.db).indexOf(d) >= 0; }).map(function (d) {
@@ -243,7 +244,7 @@ A.openPop = function (anchor, dim) {
       r.map(function (x) { return '<label class="opt" data-q="' + K.esc(K.fold(x.name)) + '"><input type="checkbox" data-popv="' + K.esc(x.key) + '"' + (cur.vals.has(x.key) ? ' checked' : '') + '> ' + K.esc(x.name) + '<span class="c">' + K.n0(x.v) + '</span></label>'; }).join('') +
       '</div><div class="pf"><button class="link" data-popclear="' + dim + '">Ryd</button><button class="btn sm pri" data-popapply="' + dim + '">Anvend</button></div>';
   }
-  p.innerHTML = h; p.classList.add('open');
+  p.innerHTML = h; p.classList.add('open'); p.querySelectorAll('.r2').forEach(A.range2Update);
   const rc = anchor.getBoundingClientRect();
   const w = p.offsetWidth;
   p.style.left = Math.max(12, Math.min(rc.left, window.innerWidth - w - 12)) + 'px';
@@ -258,8 +259,8 @@ A.applyPop = function (dim) {
     f.vintage = a && b && (a > Math.min.apply(null, ys) || b < Math.max.apply(null, ys)) ? [Math.min(a, b), Math.max(a, b)] : null;
     f.nv = $('fv-nv').checked;
   } else if (dim === '#price') {
-    const a = $('fp-a').value, b = $('fp-b').value;
-    f.price = a !== '' || b !== '' ? [a === '' ? 0 : +a, b === '' ? 1e9 : +b] : null;
+    const a = +$('fp-a').value, b = +$('fp-b').value, cap = A.priceCap();
+    f.price = a > 0 || b < cap ? [Math.min(a, b), Math.max(a, b) >= cap ? 1e9 : Math.max(a, b)] : null;
     f.zeroPrice = $('fp-z').checked;
   } else {
     const vals = new Set(); pop().querySelectorAll('[data-popv]').forEach(function (c) { if (c.checked) vals.add(c.getAttribute('data-popv')); });
@@ -461,13 +462,53 @@ window.addEventListener('hashchange', function () { const p = location.hash.slic
 })();
 
 
+/* ---------------------------------------------------------------- dobbelt-slider (årgang og pris) med fordeling og live-antal */
+A.priceCap = function () {
+  const ps = A.all.filter(function (i) { return i.price > 0; }).map(function (i) { return i.price; }).sort(function (a, b) { return a - b; });
+  return ps.length ? Math.max(30, Math.ceil(ps[Math.floor(ps.length * 0.97)] / 10) * 10) : 200;
+};
+A.range2 = function (k, min, max, step, a, b) {
+  const nb = k === 'v' ? max - min + 1 : Math.ceil((max - min) / step);
+  const hist = new Array(nb).fill(0);
+  A.all.forEach(function (i) {
+    let x;
+    if (k === 'v') { if (i.w.nv) return; x = i.w.vintage - min; } else { if (!(i.price > 0)) return; x = Math.min(nb - 1, Math.floor((i.price - min) / step)); }
+    if (x >= 0 && x < nb) hist[x] += i.qty;
+  });
+  const mx = Math.max.apply(null, hist.concat([1]));
+  const bars = hist.map(function (v, i) { return '<i data-b="' + i + '" style="height:' + Math.max(v ? 8 : 0, Math.round(100 * v / mx)) + '%"></i>'; }).join('');
+  return '<div class="r2" data-k="' + k + '" data-min="' + min + '" data-max="' + max + '" data-step="' + step + '">' +
+    '<div class="r2-labels"><output data-r2="a"></output><span class="faint">–</span><output data-r2="b"></output><span class="r2-count faint"></span></div>' +
+    '<div class="r2-hist">' + bars + '</div>' +
+    '<div class="r2-track"><span class="r2-fill"></span>' +
+    '<input type="range" id="f' + k + '-a" min="' + min + '" max="' + max + '" step="' + step + '" value="' + a + '" aria-label="Fra">' +
+    '<input type="range" id="f' + k + '-b" min="' + min + '" max="' + max + '" step="' + step + '" value="' + b + '" aria-label="Til"></div></div>';
+};
+A.range2Update = function (box) {
+  const k = box.dataset.k, min = +box.dataset.min, max = +box.dataset.max, step = +box.dataset.step;
+  const ia = box.querySelector('#f' + k + '-a'), ib = box.querySelector('#f' + k + '-b');
+  let a = +ia.value, b = +ib.value; if (a > b) { const t = a; a = b; b = t; }
+  const pct = function (v) { return 100 * (v - min) / (max - min || 1); };
+  const fill = box.querySelector('.r2-fill'); fill.style.left = pct(a) + '%'; fill.style.width = (pct(b) - pct(a)) + '%';
+  const f = k === 'v' ? function (v) { return String(v); } : function (v, top) { return K.money(v) + (top && v >= max ? '+' : ''); };
+  box.querySelector('[data-r2=a]').textContent = f(a); box.querySelector('[data-r2=b]').textContent = f(b, true);
+  box.querySelectorAll('.r2-hist i').forEach(function (el) { const i = +el.dataset.b; const v = k === 'v' ? min + i : min + i * step; el.classList.toggle('on', k === 'v' ? v >= a && v <= b : v + step > a && v < (b >= max ? 1e9 : b)); });
+  // live: hvor mange flasker giver det sammen med de øvrige filtre?
+  const g = K.cloneFilters(K.filters);
+  if (k === 'v') { g.vintage = [a, b]; const nv = document.getElementById('fv-nv'); g.nv = nv ? nv.checked : g.nv; }
+  else { g.price = [a, b >= max ? 1e9 : b]; const z = document.getElementById('fp-z'); g.zeroPrice = z ? z.checked : g.zeroPrice; }
+  box.querySelector('.r2-count').textContent = '→ ' + K.n0(K.sum(K.apply(A.all, g))) + ' fl.';
+};
+document.addEventListener('input', function (e) { const box = e.target.closest && e.target.closest('.r2'); if (box) A.range2Update(box); });
+document.addEventListener('change', function (e) { if (e.target.id === 'fv-nv' || e.target.id === 'fp-z') { const box = document.querySelector('#pop .r2'); if (box) A.range2Update(box); } });
+
 /* ---------------------------------------------------------------- årsslider */
 (function () {
   const show = function (inp) {
     const ys = inp.dataset.years.split(','), y = ys[+inp.value], key = inp.dataset.ysl;
     const out = inp.parentNode.querySelector('output'); if (out) out.textContent = y;
     if (inp.dataset.frames) {
-      A.ui[key] = +y;
+      A.ui[key] = isNaN(+y) ? y : +y;
       const fr = document.querySelector('[data-frames-of="' + key + '"]');
       if (fr) fr.querySelectorAll('[data-frame]').forEach(function (f) { f.hidden = f.dataset.frame !== y; });
     }
@@ -491,7 +532,7 @@ window.addEventListener('hashchange', function () { const p = location.hash.slic
 
 /* ---------------------------------------------------------------- swipe mellem fanerne (som i Blindervenner-dashboardet) */
 (function () {
-  const NO = '.chart,.hml,input,select,textarea,.seg,.toolbar,.chips,.drawer,#pop,.ysl';
+  const NO = '.chart,.hml,input,select,textarea,.seg,.toolbar,.chips,.drawer,#pop,.ysl,.wheel';
   // tabeller og lister blokerer kun swipe, hvis de faktisk kan rulle sidelæns
   P.swipeBlocked = function (t) {
     if (t.closest(NO)) return true;

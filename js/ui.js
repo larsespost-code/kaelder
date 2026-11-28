@@ -43,6 +43,38 @@ U.yearSlider = function (key, years, current, opts) {
     '<input type="range" min="0" max="' + (years.length - 1) + '" step="1" value="' + i + '" data-ysl="' + esc(key) + '" data-years="' + years.join(',') + '"' + (opts.frames ? ' data-frames="1"' : '') + ' aria-label="Vælg år">' +
     '<output class="num">' + esc(String(opts.label ? opts.label(years[i]) : years[i])) + '</output></div>';
 };
+/* vælger som række af knapper, der kan rulles sidelæns (til 5-10 valg, hvor en dropdown skjuler mulighederne) */
+U.chips = function (name, options, current) {
+  return '<div class="chiprow" role="group">' + options.map(function (o) {
+    const on = String(o[0]) === String(current);
+    return '<button type="button" class="fbtn' + (on ? ' loc' : '') + '" data-seg="' + esc(name) + '" data-val="' + esc(o[0]) + '" aria-pressed="' + on + '">' + esc(o[1]) + '</button>';
+  }).join('') + '</div>';
+};
+/* årshjul: 12 måneder rundt om en cirkel, fordi året er cyklisk (december ligger ved siden af januar) */
+U.wheel = function (series, opts) {
+  opts = opts || {};
+  const S = 300, c = S / 2, r0 = 38, r1 = c - 34;
+  const mx = Math.max.apply(null, [].concat.apply([], series.map(function (s) { return s.ys; })).concat([1]));
+  const mn = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  const pt = function (r, a) { return [c + r * Math.sin(a), c - r * Math.cos(a)]; };
+  let g = '';
+  [0.5, 1].forEach(function (f) { g += '<circle cx="' + c + '" cy="' + c + '" r="' + (r0 + (r1 - r0) * f) + '" fill="none" stroke="rgba(31,42,55,.1)"/>'; });
+  for (let m = 0; m < 12; m++) {
+    const a0 = (m / 12) * 2 * Math.PI, a1 = ((m + 1) / 12) * 2 * Math.PI, am = (a0 + a1) / 2;
+    series.forEach(function (se, si) {
+      const n = series.length, w = (a1 - a0) / n, pad = 0.04;
+      const b0 = a0 + w * si + pad, b1 = a0 + w * (si + 1) - pad;
+      const r = r0 + (r1 - r0) * Math.sqrt(se.ys[m] / mx);
+      const p0 = pt(r0, b0), p1 = pt(r, b0), p2 = pt(r, b1), p3 = pt(r0, b1);
+      g += '<path d="M' + p0 + 'L' + p1 + 'A' + r + ',' + r + ' 0 0 1 ' + p2 + 'L' + p3 + 'A' + r0 + ',' + r0 + ' 0 0 0 ' + p0 + 'Z" fill="' + se.color + '"' + U.tipAttr(mn[m] + ': ' + series.map(function (x) { return x.name.toLowerCase() + ' ' + x.ys[m] + ' fl.'; }).join(', ')) + '/>';
+    });
+    const lp = pt(r1 + 18, am);
+    g += '<text x="' + lp[0].toFixed(1) + '" y="' + (lp[1] + 4).toFixed(1) + '" text-anchor="middle" font-size="11" fill="var(--ink-2)">' + mn[m] + '</text>';
+  }
+  g += '<text x="' + c + '" y="' + (c + 4) + '" text-anchor="middle" font-size="11" fill="var(--ink-3)">' + esc(opts.center || '') + '</text>';
+  return '<div class="wheel"><svg viewBox="0 0 ' + S + ' ' + S + '" width="100%" style="max-width:340px;display:block;margin:0 auto" role="img" aria-label="' + esc(opts.label || 'Årshjul') + '">' + g + '</svg>' +
+    '<div class="legend" style="justify-content:center">' + series.map(function (se) { return '<span><span class="sw" style="background:' + se.color + '"></span>' + esc(se.name) + '</span>'; }).join('') + '</div></div>';
+};
 U.seg = function (name, options, current) {
   return '<div class="seg" role="group">' + options.map(function (o) {
     return '<button type="button" data-seg="' + esc(name) + '" data-val="' + esc(o[0]) + '" class="' + (o[0] === current ? 'on' : '') + '" aria-pressed="' + (o[0] === current) + '">' + esc(o[1]) + '</button>';
