@@ -518,6 +518,7 @@ const AI_TASKS = {
       'groupBy er en dimension, hvis svaret bør fordeles (fx "hvilke producenter …"), ellers tom streng. ' +
       'Brug 0 for årgang, pris og år, der ikke er angivet. Priser er pr. flaske i euro. title er en kort dansk overskrift for svaret. ' +
       'Ved spørgsmål om udvikling over tid (fx »de sidste tre år«, »steget«, »siden 2020«) sættes yearFrom/yearTo til perioden, og basis til koeb eller forbrug. ' +
+      'Dele af spørgsmålet om madparring, smag, stil eller råd besvares bagefter med vinviden: vælg da filtre, der afgrænser de relevante vine (fx Champagne), og nævn det IKKE i note. ' +
       'note bruges kun til at sige, hvis noget i spørgsmålet ikke kan besvares med de tilgængelige data.',
     schema: { type: 'object', properties: {
       title: { type: 'string' },
@@ -529,12 +530,14 @@ const AI_TASKS = {
     shape: '{"title":"…","filters":[{"dim":"region","values":["France›Jura"],"exclude":false}],"vintageFrom":0,"vintageTo":0,"priceFrom":0,"priceTo":40,"basis":"beholdning|koeb|forbrug","yearFrom":0,"yearTo":0,"groupBy":"","measure":"bottles|wines|value|avgPrice","note":""}'
   },
   answer: {
-    system: 'Du besvarer et spørgsmål på dansk om en privat vinkælder. Du får spørgsmålet, hvordan det blev forstået (filtre), og tallene, dashboardet har beregnet. ' +
-      'Svar direkte på spørgsmålet i 2-4 sætninger, som en kyndig ven med sans for tal: giv konklusionen først, og underbyg med de vigtigste tal (fx udvikling i antal, andel af alle køb, pris). ' +
-      'Brug KUN tallene i data; opfind intet, og regn kun med de tal, der står. Er et år ufuldstændigt (indeværende år), så sig det, og sammenlign forsigtigt. ' +
-      'Er datagrundlaget tyndt, så sig det. Svarer tallene ikke på spørgsmålet, så sig ærligt, hvad de viser i stedet. highlights er 0-3 korte supplerende iagttagelser fra tallene.',
-    schema: { type: 'object', properties: { answer: { type: 'string' }, highlights: { type: 'array', items: { type: 'string' } } }, required: ['answer', 'highlights'], additionalProperties: false },
-    shape: '{"answer":"…","highlights":["…"]}'
+    system: 'Du er en kyndig dansk sommelier og vinven, der svarer på et spørgsmål om en privat vinkælder. Du får spørgsmålet, hvordan det blev forstået (filtre), tallene dashboardet har beregnet, og listen over de konkrete vine i udsnittet. ' +
+      'Svar på HELE spørgsmålet, kort og direkte (2-5 sætninger), konklusionen først. ' +
+      'Tal (antal, værdi, andele, udvikling) må KUN komme fra data; opfind ingen tal. ' +
+      'Til alt andet (madparring, stil, drikkemodenhed, hvad der passer til hvad, generel vinviden) bruger du gerne din faglige viden, men tag forbehold, hvor du ikke kender den konkrete vin, og påstå ikke detaljer om vinifikation eller lagring, du ikke ved. ' +
+      'Anbefaler du vine, så vælg KUN fra listen og angiv deres id i picks med en kort begrundelse (højst 3). Ellers er picks tom. ' +
+      'Er et år ufuldstændigt (indeværende år), så sig det. highlights er 0-3 korte supplerende iagttagelser.',
+    schema: { type: 'object', properties: { answer: { type: 'string' }, picks: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, why: { type: 'string' } }, required: ['id', 'why'], additionalProperties: false } }, highlights: { type: 'array', items: { type: 'string' } } }, required: ['answer', 'picks', 'highlights'], additionalProperties: false },
+    shape: '{"answer":"…","picks":[{"id":"…","why":"…"}],"highlights":["…"]}'
   },
   insight: {
     system: 'Du er en skarp, nysgerrig dataanalytiker med stor vinviden. Du får nøgletal år for år om en privat vinsamlings køb, forbrug og sammensætning. ' +

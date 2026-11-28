@@ -1277,6 +1277,11 @@ P.askFacts = function (q) {
       grundlag: { beholdning: 'flasker i kælderen nu', koeb: 'købte flasker (uden Restaurant)', forbrug: 'drukne flasker' }[R.basis], periode: q.out.yearFrom || q.out.yearTo ? [q.out.yearFrom || null, q.out.yearTo || null] : null },
     dato: K.date(new Date()), resultat: { flasker: st.bottles, forskellige_vine: st.wines, vaerdi_eur: Math.round(st.value), gns_pris_eur: st.avg ? Math.round(st.avg * 10) / 10 : null } };
   if (R.basis === 'beholdning') o.hele_kaelderen_flasker = K.sum(A.all);
+  // de konkrete vine, så modellen kan anbefale og fortolke (højst 80, flest flasker først)
+  const rows = Array.from(K.group(R.items, function (i) { return i.w.id; }).values()).sort(function (a, b) { return K.sum(b) - K.sum(a); });
+  o.vine = rows.slice(0, 80).map(function (l) { const w = l[0].w; const locs = Array.from(new Set(l.map(function (i) { return i.loc; }).filter(Boolean)));
+    return { id: w.id, vin: w.producerRaw + ' ' + w.label, aargang: w.nv ? 'NV' : w.vintage, type: w.cls, drue: w.varietal !== K.UNKNOWN ? w.varietal : w.master, region: w.regionDa + (w.appellation ? ', ' + w.appellation : ''), flasker: K.sum(l), pris_eur: w.price ? Math.round(w.price * 10) / 10 : null, lokation: locs.join(', ') || undefined }; });
+  if (rows.length > 80) o.vine_note = 'Viser 80 af ' + rows.length + ' vine.';
   if (R.perYear) o.aar_for_aar = R.perYear;
   if (R.g) o['fordelt_paa_' + K.DIMS[R.g].label.toLowerCase()] = K.rank(R.items, R.g).slice(0, 12).map(function (r) { return { navn: r.name, flasker: r.v, vaerdi_eur: Math.round(K.value(r.items)) }; });
   return o;
@@ -1297,6 +1302,8 @@ P.askResult = function (q, idx) {
     (basis === 'beholdning' && items.length ? '<button class="btn sm" data-act="ask-apply" data-i="' + idx + '">Brug som filter</button>' : '') + '</div>' +
     '<div class="chips" style="margin:0 0 12px">' + chips.map(function (c) { return '<span class="chip" style="padding-right:12px">' + e(c) + '</span>'; }).join('') + '</div>';
   if (q.answer) h += '<div style="background:#1F2A37;color:var(--on-dark);border-radius:var(--r);padding:16px 18px;margin:0 0 14px;font-size:16px;line-height:1.5">' + e(q.answer.answer) +
+    ((q.answer.picks || []).filter(function (x) { return A.db.wines.has(String(x.id)); }).length ? '<div style="display:grid;gap:8px;margin-top:12px">' + q.answer.picks.filter(function (x) { return A.db.wines.has(String(x.id)); }).map(function (x) { const w = A.db.wines.get(String(x.id));
+      return '<button type="button" data-wine="' + e(w.id) + '" style="text-align:left;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:10px 12px;color:inherit;cursor:pointer"><b>' + e(w.producerRaw + ' ' + w.label) + ' ' + (w.nv ? 'NV' : w.vintage) + '</b><span style="display:block;font-size:14px;opacity:.85;margin-top:2px">' + e(x.why) + '</span></button>'; }).join('') + '</div>' : '') +
     ((q.answer.highlights || []).length ? '<ul style="margin:10px 0 0;padding-left:18px;font-size:14px;opacity:.9">' + q.answer.highlights.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
   else if (q.answering) h += '<div class="muted" style="margin:0 0 12px">Skriver svaret …</div>';
   else if (q.answerError) h += '<div class="note" style="margin-bottom:12px">Tekstsvaret kunne ikke laves (' + e(q.answerError) + '). Tallene nedenfor er beregnet af dashboardet.</div>';
