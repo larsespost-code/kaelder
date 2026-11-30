@@ -1202,8 +1202,8 @@ P.mad = function () {
 /* valg af Gemini-model med test, så man kan prøve en skarpere model uden at røre Apps Scriptet */
 P.MODELS = [
   ['', 'Flash-Lite', 'Standard. Svarer på et sekund og har den største gratis kvote (ca. 500 om dagen).'],
-  ['gemini-2.5-flash', 'Gemini 2.5 Flash', 'Skarpere til madparring og analyse. Mindre gratis kvote. Bliver den brugt op, skifter scriptet til en reservemodel.'],
-  ['gemini-flash-latest', 'Nyeste Flash', 'Googles nyeste Flash. Hang uden svar fra Apps Script i november 2026; test før brug.']
+  ['gemini-3.8-flash', 'Gemini 3.8 Flash', 'Skarpere til madparring og analyse (Googles anbefalede Flash i nov. 2026). Mindre gratis kvote; bliver den brugt op, skifter scriptet til en reservemodel.'],
+  ['gemini-flash-latest', 'Nyeste Flash (alias)', 'Peger på Googles nyeste Flash. Hang uden svar fra Apps Script i november 2026; test før brug.']
 ];
 P.modelPanel = function () {
   const cur = K.settings().aiModel || '';
@@ -1216,7 +1216,12 @@ P.modelPanel = function () {
       '<div><b>' + e(m[1]) + '</b>' + (m[0] === cur ? ' <span class="tag">i brug</span>' : '') + '<div class="faint" style="font-size:.86rem">' + e(m[2]) + '</div>' +
       '<div style="margin-top:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn sm" data-act="ai-test" data-model="' + e(m[0]) + '"' + (t && t.busy ? ' disabled' : '') + '>Test</button>' + res + '</div></div></div>';
   }).join('');
-  return panel('AI-model', '<p class="muted" style="margin:0 0 4px">Vælg hvilken Gemini-model Sommelier-fanen bruger. Tryk »Test« først: den sender en lille forespørgsel og viser, om modellen svarer, og hvor hurtigt.</p>' + rows);
+  const custom = cur && !P.MODELS.some(function (m) { return m[0] === cur; }) ? cur : '';
+  const ct = tests['#custom'];
+  const cres = !ct ? '' : ct.busy ? '<span class="faint">Tester …</span>' : ct.ok ? '<span style="color:#2E7D4F;font-weight:600">Virker · ' + K.n1(ct.secs) + ' sek.</span>' : '<span style="color:#A33;font-weight:600">Virker ikke</span> <span class="faint">' + e(ct.error) + '</span>';
+  const other = '<div style="padding:12px 0"><b>Andet modelnavn</b>' + (custom ? ' <span class="tag">i brug</span>' : '') + '<div class="faint" style="font-size:.86rem">Hvis Google anbefaler en anden model i en fejlbesked, kan du skrive navnet her, fx gemini-3.8-flash.</div>' +
+    '<div style="margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="ai-custom" value="' + e(custom || A.ui.aiCustom || '') + '" placeholder="gemini-…" style="flex:1;min-width:160px;max-width:260px"><button class="btn sm" data-act="ai-test-custom">Test</button><button class="btn sm" data-act="ai-use-custom">Brug</button>' + cres + '</div></div>';
+  return panel('AI-model', '<p class="muted" style="margin:0 0 4px">Vælg hvilken Gemini-model Sommelier-fanen bruger. Tryk »Test« først: den sender en lille forespørgsel og viser, om modellen svarer, og hvor hurtigt.</p>' + rows + other);
 };
 P.data = function () {
   const s = K.settings(); const db = A.db;
@@ -1353,6 +1358,9 @@ P.act = function (act, t, ev) {
     }
     case 'mad-send': P.madSend(); break;
     case 'ai-model': K.saveSettings({ aiModel: t.value }); A.render(); break;
+    case 'ai-test-custom': { const m = (document.getElementById('ai-custom').value || '').trim(); if (!/^gemini-[a-z0-9.\-]+$/.test(m)) { alert('Skriv et modelnavn, der starter med gemini-'); break; } A.ui.aiCustom = m; A.modelTests = A.modelTests || {}; A.modelTests['#custom'] = { busy: true }; A.render();
+      A.testModel(m).then(function (r) { A.modelTests['#custom'] = r; if (A.route.page === 'data') A.render(); }); } break;
+    case 'ai-use-custom': { const m = (document.getElementById('ai-custom').value || '').trim(); if (/^gemini-[a-z0-9.\-]+$/.test(m)) { A.ui.aiCustom = m; K.saveSettings({ aiModel: m }); A.render(); } } break;
     case 'ai-test': { const m = t.dataset.model; A.modelTests = A.modelTests || {}; A.modelTests[m] = { busy: true }; A.render();
       A.testModel(m).then(function (r) { A.modelTests[m] = r; if (A.route.page === 'data') A.render(); }); } break;
     case 'lab-recipe': A.ui.b_r = t.dataset.r; A.ui.b_c = t.dataset.c; A.ui.b_m = t.dataset.m; A.ui.b_v = t.dataset.v; A.ui.b_p = t.dataset.p; A.render(); { const el = document.getElementById('lab-builder'); if (el) el.scrollIntoView({ block: 'start' }); } break;
