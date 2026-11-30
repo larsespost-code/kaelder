@@ -1199,6 +1199,25 @@ P.mad = function () {
 
 /* ================================================================ DATA & SYNK */
 
+/* valg af Gemini-model med test, så man kan prøve en skarpere model uden at røre Apps Scriptet */
+P.MODELS = [
+  ['', 'Flash-Lite', 'Standard. Svarer på et sekund og har den største gratis kvote (ca. 500 om dagen).'],
+  ['gemini-2.5-flash', 'Gemini 2.5 Flash', 'Skarpere til madparring og analyse. Mindre gratis kvote. Bliver den brugt op, skifter scriptet til en reservemodel.'],
+  ['gemini-flash-latest', 'Nyeste Flash', 'Googles nyeste Flash. Hang uden svar fra Apps Script i november 2026; test før brug.']
+];
+P.modelPanel = function () {
+  const cur = K.settings().aiModel || '';
+  const tests = A.modelTests || {};
+  const rows = P.MODELS.map(function (m) {
+    const t = tests[m[0]];
+    const res = !t ? '' : t.busy ? '<span class="faint">Tester … (op til 60 sek.)</span>' : t.ok ? '<span style="color:#2E7D4F;font-weight:600">Virker · ' + K.n1(t.secs) + ' sek.</span>' + (t.fallback ? ' <span class="faint">(svarede via reservemodel)</span>' : '') : '<span style="color:#A33;font-weight:600">Virker ikke</span> <span class="faint">' + e(t.error) + '</span>';
+    return '<div style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)">' +
+      '<input type="radio" name="aimodel" data-act="ai-model" value="' + e(m[0]) + '"' + (m[0] === cur ? ' checked' : '') + ' style="margin-top:4px" aria-label="' + e(m[1]) + '">' +
+      '<div><b>' + e(m[1]) + '</b>' + (m[0] === cur ? ' <span class="tag">i brug</span>' : '') + '<div class="faint" style="font-size:.86rem">' + e(m[2]) + '</div>' +
+      '<div style="margin-top:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn sm" data-act="ai-test" data-model="' + e(m[0]) + '"' + (t && t.busy ? ' disabled' : '') + '>Test</button>' + res + '</div></div></div>';
+  }).join('');
+  return panel('AI-model', '<p class="muted" style="margin:0 0 4px">Vælg hvilken Gemini-model Sommelier-fanen bruger. Tryk »Test« først: den sender en lille forespørgsel og viser, om modellen svarer, og hvor hurtigt.</p>' + rows);
+};
 P.data = function () {
   const s = K.settings(); const db = A.db;
   let h = head('Data & synkronisering', 'Du registrerer alt i CellarTracker. Dashboardet læser kun dine data og gemmer en dateret observation, hver gang beholdningen ændrer sig.');
@@ -1216,6 +1235,7 @@ P.data = function () {
     panel('Datakilder', P.sourceMatrix()) + '</div>';
   // staged import
   if (A.staged) h += '<div class="section">' + P.stagedView() + '</div>';
+  if (A.src.mode === 'sync' && A.src.ai && A.src.aiProvider !== 'claude') h += '<div class="section">' + P.modelPanel() + '</div>';
   // sync setup + upload
   h += '<div class="grid g2 section">' + panel('Automatisk synkronisering', '<p class="muted" style="margin-top:0">Et lille Google Apps Script i din egen Google-konto henter dine data fra CellarTracker hver nat og ved »Opdater nu«. Vejledningen står i <span class="mono">kaelder/README.md</span>; scriptet ligger i <span class="mono">kaelder/apps-script/Kaelder.gs</span>.</p>' +
     '<div style="display:grid;gap:8px"><label>Webapp-URL<br><input type="url" id="cfg-url" value="' + e(s.syncUrl) + '" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%"></label>' +
@@ -1332,6 +1352,9 @@ P.act = function (act, t, ev) {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = 'min-kaelder-backup-' + o.time.slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove(); break;
     }
     case 'mad-send': P.madSend(); break;
+    case 'ai-model': K.saveSettings({ aiModel: t.value }); A.render(); break;
+    case 'ai-test': { const m = t.dataset.model; A.modelTests = A.modelTests || {}; A.modelTests[m] = { busy: true }; A.render();
+      A.testModel(m).then(function (r) { A.modelTests[m] = r; if (A.route.page === 'data') A.render(); }); } break;
     case 'lab-recipe': A.ui.b_r = t.dataset.r; A.ui.b_c = t.dataset.c; A.ui.b_m = t.dataset.m; A.ui.b_v = t.dataset.v; A.ui.b_p = t.dataset.p; A.render(); { const el = document.getElementById('lab-builder'); if (el) el.scrollIntoView({ block: 'start' }); } break;
     case 'mad-dish': { const ta = document.getElementById('mad-q'); if (ta) { ta.value = ta.value.trim() ? ta.value.trim() + ', ' + t.dataset.dish.toLowerCase() : t.dataset.dish; A.drafts['mad-q'] = ta.value; ta.focus(); } } break;
     case 'pr-tog': { const key = 'pr_sel_' + t.dataset.dim; const cur = (A.ui[key] || []).slice(); const k = t.dataset.k; const i = cur.indexOf(k); if (i >= 0) cur.splice(i, 1); else cur.push(k); A.ui[key] = cur; A.render(); } break;

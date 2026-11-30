@@ -89,7 +89,7 @@ document.addEventListener('visibilitychange', function () {
 });
 window.addEventListener('online', function () { if (A.notice && A.src && A.src.mode === 'sync') A.revalidate(K.store.get('lastPayload', {}) || {}); });
 A.usePayload = function (p, live, refreshing) {
-  A.src = { mode: 'sync', live: live, refreshing: !!refreshing, status: p.status || {}, ai: !!p.ai, next: p.nextSync, pendingList: p.pendingList };
+  A.src = { mode: 'sync', live: live, refreshing: !!refreshing, status: p.status || {}, ai: !!p.ai, aiProvider: typeof p.ai === 'string' ? p.ai : '', next: p.nextSync, pendingList: p.pendingList };
   A.history = p.history || [];
   A.catalog = p.catalog || {};
   A.log = p.log || [];
@@ -411,17 +411,17 @@ A.syncNow = async function () {
   } catch (e) { A.syncMsg = 'Kunne ikke kontakte synkroniseringen: ' + (e.message || e); }
   A.syncing = false; A.render();
 };
-A.post = async function (body) {
+A.post = async function (body, timeoutMs) {
   const s = K.settings();
   // Et AI-kald kan tage op til et par minutter (to modeller efter hinanden); derefter gives op med en tydelig besked.
   const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = ctl ? setTimeout(function () { ctl.abort(); }, 170000) : 0;
+  const timer = ctl ? setTimeout(function () { ctl.abort(); }, timeoutMs || 170000) : 0;
   try {
     const res = await fetch(s.syncUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ key: s.syncKey }, body)), signal: ctl ? ctl.signal : undefined });
     const txt = await res.text();
     try { return JSON.parse(txt); } catch (e) { return { ok: false, error: 'Apps Scriptet svarede ikke med data (HTTP ' + res.status + '). Tjek under Udførelser i Apps Script, om der er en fejl, og at web-appen er implementeret med adgang for »Alle«.' }; }
   } catch (err) {
-    if (err && err.name === 'AbortError') return { ok: false, error: 'Intet svar efter knap 3 minutter. Se under Udførelser i dit Apps Script, hvad der skete, og prøv igen.' };
+    if (err && err.name === 'AbortError') return { ok: false, error: 'Intet svar efter ' + Math.round((timeoutMs || 170000) / 1000) + ' sekunder. Se under Udførelser i dit Apps Script, hvad der skete, og prøv igen.' };
     return { ok: false, error: 'Kunne ikke kontakte dit Apps Script: ' + (err && err.message || err) };
   } finally { if (timer) clearTimeout(timer); }
 };
@@ -429,7 +429,7 @@ A.post = async function (body) {
 /* AI: instruktioner og svarformater ligger i js/ai.js; Apps Scriptet tilføjer kun nøglen og sender videre. */
 A.llm = function (task, messages) {
   const t = AIT[task];
-  return A.post({ action: 'llm', system: t.system, schema: t.schema, shape: t.shape, messages: messages, model: t.model || '' }).then(function (r) {
+  return A.post({ action: 'llm', system: t.system, schema: t.schema, shape: t.shape, messages: messages, model: K.settings().aiModel || t.model || '' }).then(function (r) {
     if (r && !r.ok && /Ukendt handling/i.test(r.error || '')) r.error = 'Dit Apps Script kører stadig den gamle version. Indsæt den nye kode, og vælg Implementer › Administrer implementeringer › blyanten › Version: Ny version › Implementer.';
     return r;
   });
@@ -739,3 +739,12 @@ A.checkUpdate = function () {
 };
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') A.checkUpdate(); });
 setTimeout(A.checkUpdate, 1500);
+
+/* test af en sprogmodel: en lille forespørgsel, der måler svartiden */
+A.testModel = async function (model) {
+  const t0 = Date.now();
+  const r = await A.post({ action: 'llm', system: 'Du er en testassistent.', shape: '{"ok":true,"hilsen":"…"}',
+    schema: { type: 'object', properties: { ok: { type: 'boolean' }, hilsen: { type: 'string' } }, required: ['ok', 'hilsen'], additionalProperties: false },
+    messages: [{ role: 'user', content: 'Svar med en kort, venlig dansk hilsen om vin.' }], model: model }, 60000);
+  return { ok: !!r.ok, secs: Math.round((Date.now() - t0) / 100) / 10, error: r.error || '', model: r.usage && r.usage.model, text: r.out && r.out.hilsen, fallback: r.usage && r.usage.fallback };
+};
