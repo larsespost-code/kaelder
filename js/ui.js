@@ -63,6 +63,10 @@ U.dialSvg = function (n, v, labels) {
   g += '<text class="dval" x="' + c + '" y="' + (c + 7) + '" text-anchor="middle" font-size="22" font-weight="800"></text>';
   return '<svg viewBox="0 0 ' + S + ' ' + S + '" width="100%" style="max-width:260px;display:block;margin:0 auto;touch-action:none;cursor:grab">' + g + '</svg>';
 };
+/* talslider (fx »vis top N«): tallet følger fingeren, siden tegnes om, når man slipper */
+U.numSlider = function (key, min, max, val, label) {
+  return '<span class="nsl"><span class="faint">' + esc(label || '') + '</span><input type="range" min="' + min + '" max="' + max + '" step="1" value="' + val + '" data-nsl="' + esc(key) + '" aria-label="' + esc(label || key) + '"><output class="num">' + val + '</output></span>';
+};
 U.seg = function (name, options, current) {
   return '<div class="seg" role="group">' + options.map(function (o) {
     return '<button type="button" data-seg="' + esc(name) + '" data-val="' + esc(o[0]) + '" class="' + (o[0] === current ? 'on' : '') + '" aria-pressed="' + (o[0] === current) + '">' + esc(o[1]) + '</button>';
@@ -105,7 +109,7 @@ U.bars = function (items, dim, opts) {
   });
   const d = K.DIMS[dim];
   if (opts.natural && d.order) rows.sort(function (a, b) { return d.order.indexOf(a.key) - d.order.indexOf(b.key); });
-  else rows.sort(function (a, b) { return b.v - a.v || b.b - a.b || String(a.name).localeCompare(String(b.name), 'da'); });
+  else rows.sort(function (a, b) { return (K.isRest(a.name) - K.isRest(b.name)) || b.v - a.v || b.b - a.b || String(a.name).localeCompare(String(b.name), 'da'); });
   if (!rows.length) return '<div class="empty">Ingen flasker i udsnittet.</div>';
   const top = opts.top || 10;
   const max = Math.max.apply(null, rows.map(function (r) { return r.v; })) || 1;
@@ -194,15 +198,24 @@ U.lines = function (xs, series, opts) {
   opts = opts || {};
   const W = U.narrow() ? Math.max(280, window.innerWidth - 70) : Math.max(opts.minW || 560, xs.length * 46 + 120), H = opts.h || 260, L = 44, R = U.narrow() ? 78 : 120, T = 12, B = 28;
   const all = [].concat.apply([], series.map(function (s) { return s.ys.filter(function (v) { return v !== null && v !== undefined; }); }));
-  const max = opts.max || niceMax(Math.max.apply(null, all.concat([opts.pct ? 0.05 : 1])));
+  let max = opts.max || niceMax(Math.max.apply(null, all.concat([opts.pct ? 0.05 : 1])));
+  // fit: y-aksen dækker kun området med data, med pæne trin (fx 20–50 i trin af 5), så grafen ikke er halvt tom
+  let lo = 0, fitN = 0;
+  if (opts.fit && all.length) {
+    const mn = Math.min.apply(null, all), mx = Math.max.apply(null, all);
+    const raw = Math.max(1e-9, (mx - mn) / 4), pw = Math.pow(10, Math.floor(Math.log10(raw)));
+    const st = [1, 2, 2.5, 5, 10].map(function (f) { return f * pw; }).find(function (x) { return x >= raw; });
+    lo = Math.max(0, Math.floor(mn / st) * st); max = Math.ceil(mx / st) * st; if (max === lo) max = lo + st;
+    fitN = Math.round((max - lo) / st);
+  }
   const X = function (i) { return L + (xs.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (xs.length - 1)); };
-  const Y = function (v) { return opts.invert ? T + (H - T - B) * (v - 1) / Math.max(1, max - 1) : T + (H - T - B) * (1 - v / max); };
+  const Y = function (v) { return opts.invert ? T + (H - T - B) * (v - 1) / Math.max(1, max - 1) : T + (H - T - B) * (1 - (v - lo) / (max - lo)); };
   const fmt = opts.fmt || function (v) { return opts.pct ? K.n0(v * 100) + ' %' : K.n0(v); };
   let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="min-width:0px;max-height:' + (H * 1.5) + 'px" role="img" aria-label="' + esc(opts.label || 'Linjediagram') + '">';
   const lead = max / Math.pow(10, Math.floor(Math.log10(max)));
-  const N = opts.invert ? 4 : (Math.abs(lead - 2.5) < 1e-9 || Math.abs(lead - 5) < 1e-9 ? 5 : 4);
+  const N = fitN || (opts.invert ? 4 : (Math.abs(lead - 2.5) < 1e-9 || Math.abs(lead - 5) < 1e-9 ? 5 : 4));
   for (let g = 0; g <= N; g++) {
-    const v = opts.invert ? 1 + (max - 1) * g / N : max * g / N; const y = Y(v);
+    const v = opts.invert ? 1 + (max - 1) * g / N : lo + (max - lo) * g / N; const y = Y(v);
     s += '<line class="gr" x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '"/><text x="' + (L - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="10">' + (opts.invert ? '#' + Math.round(v) : fmt(v)) + '</text>';
   }
   const xstep = Math.max(1, Math.ceil(34 / ((W - L - R) / Math.max(1, xs.length - 1))));

@@ -518,6 +518,10 @@ A.range2Update = function (box) {
 document.addEventListener('input', function (e) { const box = e.target.closest && e.target.closest('.r2'); if (box) A.range2Update(box); });
 document.addEventListener('change', function (e) { if (e.target.id === 'fv-nv' || e.target.id === 'fp-z') { const box = document.querySelector('#pop .r2'); if (box) A.range2Update(box); } });
 
+/* talslider: tallet følger fingeren, siden tegnes om, når man slipper */
+document.addEventListener('input', function (e) { const t = e.target; if (t.dataset && t.dataset.nsl) { const o = t.parentNode.querySelector('output'); if (o) o.textContent = t.value; } });
+document.addEventListener('change', function (e) { const t = e.target; if (t.dataset && t.dataset.nsl) { A.ui[t.dataset.nsl] = +t.value; A.render(); } });
+
 /* ---------------------------------------------------------------- drejeknap */
 (function () {
   const S = 220, c = S / 2, R = 78;
@@ -589,7 +593,7 @@ document.addEventListener('change', function (e) { if (e.target.id === 'fv-nv' |
 
 /* ---------------------------------------------------------------- swipe mellem fanerne (som i Blindervenner-dashboardet) */
 (function () {
-  const NO = '.chart,.hml,input,select,textarea,.seg,.toolbar,.chips,.drawer,#pop,.ysl,.dial,.chiprow';
+  const NO = '.chart,.hml,input,select,textarea,.seg,.toolbar,.chips,.drawer,#pop,.ysl,.dial,.chiprow,.nsl';
   // tabeller og lister blokerer kun swipe, hvis de faktisk kan rulle sidelæns
   P.swipeBlocked = function (t) {
     if (t.closest(NO)) return true;

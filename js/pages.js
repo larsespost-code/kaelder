@@ -45,7 +45,6 @@ P.overblik = function () {
     panel('Producenter', U.bars(it, 'producer', { measure: m, top: 10 })) + '</div>';
   h += '<div class="section">' + panel('Årgange', U.vintages(it), { def: 'Antal flasker pr. årgang. NV står for sig. Årgang er ikke købsår og siger intet om modenhed.' }) + '</div>';
   h += '<div class="section"><h2>Observationer</h2>' + P.facts(it) + '</div>';
-  h += '<div class="section">' + P.miniHistory() + '</div>';
   return h;
 };
 
@@ -720,7 +719,7 @@ P.udvMain = function () {
   // værktøjslinje
   h += '<div class="toolbar">' + U.seg('ud_p', persp, pv) + '</div><div class="toolbar">' +
     '</div><div class="eyebrow" style="margin:4px 0 6px">Fordel på</div>' + U.chips('ud_d', [['total', 'I alt'], ['color', 'Farve'], ['cls', 'Vintype'], ['grape', 'Drue'], ['country', 'Land'], ['region', 'Region'], ['producer', 'Producent']].concat(db.hasStore ? [['store', 'Forhandler']] : []), dim) + '<div class="toolbar">' +
-    (dim === 'total' ? '' : '<span class="inl"><span class="faint">Top</span> ' + U.seg('ud_n', [['4', '4'], ['6', '6'], ['8', '8'], ['10', '10'], ['12', '12']], String(n)) + '</span>') +
+    (dim === 'total' ? '' : U.numSlider('ud_n', 2, 15, n, 'Vis top')) +
     (pv === 'buy' && purAll.some(isR) ? '<label class="inl">' + U.select('ud_r', [['nej', 'Uden »Restaurant«'], ['ja', 'Med »Restaurant«']], inclR ? 'ja' : 'nej') + '</label>' : '') + '</div>';
   if (autoNote) h += '<div class="note" style="margin:0 0 14px">' + e(autoNote) + '</div>';
   // 1: antal – én samlet graf, eller én lille graf pr. kategori med hver sin skala
@@ -834,7 +833,7 @@ P.udvMain = function () {
       const on = sel.indexOf(o[0]) >= 0;
       return '<button type="button" class="fbtn' + (on ? ' loc' : '') + '" data-act="pr-tog" data-dim="cls" data-k="' + e(o[0]) + '" aria-pressed="' + on + '"><span class="sw" style="background:' + o[2] + '"></span>' + e(o[1]) + '</button>';
     }).join('') + '</div>';
-    h += '<div class="section">' + panel('Gennemsnitspris pr. købt flaske', tog + (ser.length ? U.lines(pys.map(String), ser, { fmt: function (v) { return K.n0(v) + unit; }, label: 'Gennemsnitspris pr. år', minW: 1100 }) : '<div class="empty">Vælg mindst én linje.</div>'),
+    h += '<div class="section">' + panel('Gennemsnitspris pr. købt flaske', tog + (ser.length ? U.lines(pys.map(String), ser, { fmt: function (v) { return K.n0(v) + unit; }, label: 'Gennemsnitspris pr. år', minW: 1100, fit: true }) : '<div class="empty">Vælg mindst én linje.</div>'),
       { def: 'Vægtet med antal flasker; kun køb med registreret pris' + (db.hasPurchases ? ', uden »Restaurant«' : ' (kun nuværende flasker)') + '. Tryk på knapperne for at vise eller skjule linjer: »Alle« er alle køb samlet, de øvrige er vintyper.' }) + '</div>';
   }
   if (pv === 'hold') {
@@ -944,9 +943,24 @@ P.lab = function () {
 P.builder = function (it) {
   const dims = U.dimOptions(A.db);
   const r = ui('b_r', 'region'), c = ui('b_c', 'grape'), m = ui('b_m', 'bottles'), v = ui('b_v', 'heat'), mode = ui('b_p', 'abs'), n = +ui('b_n', 15);
-  let body = '<div class="toolbar"><label class="inl">Rækker ' + U.select('b_r', dims, r) + '</label><label class="inl">Kolonner ' + U.select('b_c', [['', '(ingen)']].concat(dims.filter(function (d) { return d[0] !== r; })), c === r ? '' : c) + '</label>' +
+  const recipes = [
+    ['Hvilke druer har jeg fra hver region?', 'region', 'grape', 'bottles', 'heat', 'abs'],
+    ['Hvor har jeg brugt flest penge?', 'region', '', 'value', 'heat', 'abs'],
+    ['Hvor er vinene dyrest?', 'country', 'cls', 'avgPrice', 'heat', 'abs'],
+    ['Hvad står hvor i kælderen?', 'location', 'cls', 'bottles', 'stack', 'abs'],
+    ['Hvilke årgange har jeg fra mine producenter?', 'producer', 'vintage', 'bottles', 'heat', 'abs'],
+    ['Hvilke lande dominerer hver vintype?', 'cls', 'country', 'bottles', 'heat', 'row']
+  ].filter(function (x) { return (x[1] !== 'location' || A.db.hasLoc); });
+  const lbl = function (k) { const d = dims.find(function (x) { return x[0] === k; }); return d ? d[1].toLowerCase() : k; };
+  const mName = { bottles: 'antal flasker', wines: 'antal vine', value: 'indkøbsværdi', avgPrice: 'gennemsnitspris pr. flaske', producers: 'antal producenter', liters: 'liter' }[m];
+  const q = (c && c !== r) ? 'Du ser ' + mName + ' for hver ' + lbl(r) + ', delt op på ' + lbl(c) + '.' : 'Du ser ' + mName + ' for hver ' + lbl(r) + '.';
+  let body = '<p style="margin:0 0 10px">Stil dit eget spørgsmål til kælderen ved at krydse to ting, fx <i>region</i> og <i>drue</i>. Start med et af eksemplerne, og skru så selv på valgene.</p>' +
+    '<div class="chiprow" style="margin-bottom:12px">' + recipes.map(function (x) { const on = r === x[1] && (c || '') === x[2] && m === x[3]; return '<button type="button" class="fbtn' + (on ? ' loc' : '') + '" data-act="lab-recipe" data-r="' + x[1] + '" data-c="' + x[2] + '" data-m="' + x[3] + '" data-v="' + x[4] + '" data-p="' + x[5] + '">' + e(x[0]) + '</button>'; }).join('') + '</div>' +
+    '<div class="note" style="margin:0 0 12px">' + e(q) + ' Tryk på et felt for at se vinene bag tallet.</div>' +
+    '<div class="eyebrow" style="margin:0 0 4px">Byg selv</div>' +
+    '<div class="toolbar"><label class="inl">Rækker ' + U.select('b_r', dims, r) + '</label><label class="inl">Kolonner ' + U.select('b_c', [['', '(ingen)']].concat(dims.filter(function (d) { return d[0] !== r; })), c === r ? '' : c) + '</label>' +
     '<label class="inl">Måling ' + U.select('b_m', [['bottles', 'Flasker'], ['wines', 'Unikke vine'], ['value', 'Indkøbsværdi'], ['avgPrice', 'Gns. pris'], ['producers', 'Producenter'], ['liters', 'Liter']], m) + '</label>' +
-    '<label class="inl">Top ' + U.select('b_n', [['8', '8'], ['15', '15'], ['25', '25'], ['50', '50']], String(n)) + '</label>' +
+    U.numSlider('b_n', 3, 40, n, 'Vis top') +
     (c && c !== r ? U.seg('b_v', [['heat', 'Heatmap'], ['stack', 'Stablet 100 %']], v) + (v === 'heat' ? U.seg('b_p', [['abs', 'Antal'], ['row', 'Række-%'], ['col', 'Kolonne-%'], ['total', 'Af alt']], mode) : '') : '') + '</div>';
   if (!c || c === r) {
     body += U.bars(it, r, { measure: m, top: n });
@@ -961,7 +975,7 @@ P.builder = function (it) {
   } else {
     body += U.heat(it, r, c, { measure: m, mode: m === 'avgPrice' ? 'abs' : mode, topR: n, topC: Math.min(9, n) });
   }
-  return '<div id="lab-builder">' + panel('Fri analysebygger', body, { def: 'Vælg to dimensioner og en måling. Eksempler: region × drue, producent × årgang, land × vintype i værdi, drue × region i gennemsnitspris.' }) + '</div>';
+  return '<div id="lab-builder">' + panel('Analysebygger', body) + '</div>';
 };
 P.depth = function (it) {
   const per = Array.from(K.group(it, function (i) { return i.w.id; }).values());
@@ -1292,6 +1306,7 @@ P.act = function (act, t, ev) {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = 'min-kaelder-backup-' + o.time.slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove(); break;
     }
     case 'mad-send': P.madSend(); break;
+    case 'lab-recipe': A.ui.b_r = t.dataset.r; A.ui.b_c = t.dataset.c; A.ui.b_m = t.dataset.m; A.ui.b_v = t.dataset.v; A.ui.b_p = t.dataset.p; A.render(); { const el = document.getElementById('lab-builder'); if (el) el.scrollIntoView({ block: 'start' }); } break;
     case 'mad-dish': { const ta = document.getElementById('mad-q'); if (ta) { ta.value = ta.value.trim() ? ta.value.trim() + ', ' + t.dataset.dish.toLowerCase() : t.dataset.dish; A.drafts['mad-q'] = ta.value; ta.focus(); } } break;
     case 'pr-tog': { const key = 'pr_sel_' + t.dataset.dim; const cur = (A.ui[key] || []).slice(); const k = t.dataset.k; const i = cur.indexOf(k); if (i >= 0) cur.splice(i, 1); else cur.push(k); A.ui[key] = cur; A.render(); } break;
     case 'ask-send': P.askSend(document.getElementById('ask-q').value); break;

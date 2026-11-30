@@ -393,6 +393,8 @@ K.group = function (items, dim) {
   return m;
 };
 /** Rangliste: [{key, name, items, v}] sorteret efter målingen. */
+/* »Øvrige«, »Ukendt« og »… ikke angivet« er opsamlingskategorier og står altid sidst */
+K.isRest = function (name) { return /^(øvrige|ukendt|andre|other|unknown)\b|ikke (nærmere )?angivet|^…$/i.test(String(name || '')); };
 K.rank = function (items, dim, measure, opts) {
   opts = opts || {};
   const M = K.MEASURES[measure || 'bottles'];
@@ -402,7 +404,7 @@ K.rank = function (items, dim, measure, opts) {
   });
   if (opts.natural && d && d.order) arr.sort(function (a, b) { return idx(d.order, a.key) - idx(d.order, b.key); });
   else if (opts.natural && d && d.numeric) arr.sort(function (a, b) { return (a.key === 'NV' ? -1 : +a.key) - (b.key === 'NV' ? -1 : +b.key); });
-  else arr.sort(function (a, b) { return b.v - a.v || b.b - a.b || String(a.name).localeCompare(String(b.name), 'da'); });
+  else arr.sort(function (a, b) { return (K.isRest(a.name) - K.isRest(b.name)) || b.v - a.v || b.b - a.b || String(a.name).localeCompare(String(b.name), 'da'); });
   return arr;
 };
 const idx = function (arr, k) { const i = arr.indexOf(k); return i < 0 ? 999 : i; };
