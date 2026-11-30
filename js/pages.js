@@ -812,7 +812,25 @@ P.udvMain = function () {
   }
   // gennemsnitspris pr. købt flaske, år for år
   const gc = K.DIMS.cls.get;
-  const pe = db.hasPurchases ? purAll.filter(function (p) { return !isR(p) && p.price > 0; }).map(function (p) { return { y: p.date.getFullYear(), k: gc(ev(p)), q: p.qty, pr: p.price }; })
+  const canHold = db.hasPurchases && db.hasConsumed;
+  const prm = canHold ? ui('pr_mode', 'buy') : 'buy';
+  let pe;
+  if (prm === 'hold') {
+    // beholdningen ved hvert års udgang: hver drukket flaske fjernes fra det ældste køb af samme vin (FIFO), resten bærer sin købspris
+    const evs = [];
+    purAll.forEach(function (p) { evs.push({ d: p.date, t: 0, p: p }); });
+    con.forEach(function (c) { evs.push({ d: c.date, t: 1, c: c }); });
+    evs.sort(function (a, b) { return a.d - b.d || a.t - b.t; });
+    const q = new Map(); pe = [];
+    const snap = function (y) { const agg = new Map(); q.forEach(function (l) { l.forEach(function (u) { if (u.pr > 0) { const key = u.k + '|' + u.pr; agg.set(key, (agg.get(key) || 0) + 1); } }); }); agg.forEach(function (n, key) { const i = key.lastIndexOf('|'); pe.push({ y: y, k: key.slice(0, i), q: n, pr: +key.slice(i + 1) }); }); };
+    let cy = evs.length ? evs[0].d.getFullYear() : nowY;
+    evs.forEach(function (x) {
+      const y = x.d.getFullYear(); while (y > cy) { snap(cy); cy++; }
+      if (x.t === 0) { const id = x.p.w.id; if (!q.has(id)) q.set(id, []); for (let i = 0; i < x.p.qty; i++) q.get(id).push({ pr: x.p.price || 0, k: gc(ev(x.p)) }); }
+      else { const l = q.get(x.c.w.id); for (let i = 0; i < x.c.qty && l && l.length; i++) l.shift(); }
+    });
+    while (cy <= nowY) { snap(cy); cy++; }
+  } else pe = db.hasPurchases ? purAll.filter(function (p) { return !isR(p) && p.price > 0; }).map(function (p) { return { y: p.date.getFullYear(), k: gc(ev(p)), q: p.qty, pr: p.price }; })
     : A.view.filter(function (i) { return i.pdate && i.price > 0; }).map(function (i) { return { y: i.pdate.getFullYear(), k: gc(i), q: i.qty, pr: i.price }; });
   if (pe.length) {
     const rate = K.settings().currency === 'DKK' ? K.settings().dkkRate : 1;
@@ -833,8 +851,9 @@ P.udvMain = function () {
       const on = sel.indexOf(o[0]) >= 0;
       return '<button type="button" class="fbtn' + (on ? ' loc' : '') + '" data-act="pr-tog" data-dim="cls" data-k="' + e(o[0]) + '" aria-pressed="' + on + '"><span class="sw" style="background:' + o[2] + '"></span>' + e(o[1]) + '</button>';
     }).join('') + '</div>';
-    h += '<div class="section">' + panel('Gennemsnitspris pr. købt flaske', tog + (ser.length ? U.lines(pys.map(String), ser, { fmt: function (v) { return K.n0(v) + unit; }, label: 'Gennemsnitspris pr. år', minW: 1100, fit: true }) : '<div class="empty">Vælg mindst én linje.</div>'),
-      { def: 'Vægtet med antal flasker; kun køb med registreret pris' + (db.hasPurchases ? ', uden »Restaurant«' : ' (kun nuværende flasker)') + '. Tryk på knapperne for at vise eller skjule linjer: »Alle« er alle køb samlet, de øvrige er vintyper.' }) + '</div>';
+    const mtog = canHold ? '<div class="toolbar">' + U.seg('pr_mode', [['buy', 'Købt i året'], ['hold', 'Beholdningen ved årets udgang']], prm) + '</div>' : '';
+    h += '<div class="section">' + panel(prm === 'hold' ? 'Gennemsnitspris pr. flaske i beholdningen' : 'Gennemsnitspris pr. købt flaske', mtog + tog + (ser.length ? U.lines(pys.map(String), ser, { fmt: function (v) { return K.n0(v) + unit; }, label: 'Gennemsnitspris pr. år', minW: 1100, fit: true }) : '<div class="empty">Vælg mindst én linje.</div>'),
+      { def: (prm === 'hold' ? 'Snit af alle flasker i kælderen ved årets udgang, efter deres købspris; kun flasker med registreret pris. Hver drukket flaske er fjernet fra det ældste køb af samme vin.' : 'Vægtet med antal flasker; kun køb med registreret pris' + (db.hasPurchases ? ', uden »Restaurant«' : ' (kun nuværende flasker)') + '.') + ' Tryk på knapperne for at vise eller skjule linjer: »Alle« er alle flasker samlet, de øvrige er vintyper.' }) + '</div>';
   }
   if (pv === 'hold') {
     const recon = ytot(nowY), actual = K.sum(A.view);
@@ -927,7 +946,7 @@ P.udvikling = function () {
 
 P.lab = function () {
   const it = A.view;
-  let h = head('Cellar Lab', 'Nørdede krydsanalyser af din samling. Alt er beskrivende, beregnet på de aktive filtre og klikbart ned til vinene. ' + filterNote());
+  let h = head('Cellar Lab', 'Alt beregnes på de valgte filtre og er klikbart ned på enkeltvine.' + (K.activeFilterCount() ? ' ' + filterNote() : ''));
   if (!it.length) return h + noData();
   h += '<nav class="toolbar" style="margin-bottom:18px">' + [['lab-builder', 'Analysebygger'], ['lab-depth', 'Bredde og dybde'], ['lab-vert', 'Vertikaler'], ['lab-hor', 'Horisontaler'], ['lab-vint', 'Årgangsunivers'], ['lab-div', 'Diversitet'], ['lab-rare', 'Sjældne kombinationer'], ['lab-overlap', 'Producentoverlap']].map(function (x) { return '<a class="btn sm" href="#lab" data-act="jump" data-to="' + x[0] + '">' + x[1] + '</a>'; }).join('') + '</nav>';
   h += P.builder(it);
