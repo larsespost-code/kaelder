@@ -519,7 +519,16 @@ document.addEventListener('input', function (e) { const box = e.target.closest &
 document.addEventListener('change', function (e) { if (e.target.id === 'fv-nv' || e.target.id === 'fp-z') { const box = document.querySelector('#pop .r2'); if (box) A.range2Update(box); } });
 
 /* talslider: tallet følger fingeren, siden tegnes om, når man slipper */
-document.addEventListener('input', function (e) { const t = e.target; if (t.dataset && t.dataset.nsl) { const o = t.parentNode.querySelector('output'); if (o) o.textContent = t.value; } });
+document.addEventListener('input', function (e) {
+  const t = e.target; if (!(t.dataset && t.dataset.nsl)) return;
+  const o = t.parentNode.querySelector('output'); if (o) o.textContent = t.value;
+  // findes der færdigtegnede versioner af grafen, skiftes der live mens man trækker
+  document.querySelectorAll('[data-frames-of="' + t.dataset.nsl + '"]').forEach(function (fr) {
+    const kids = fr.querySelectorAll(':scope > [data-frame]'); let best = null;
+    kids.forEach(function (f) { if (+f.dataset.frame <= +t.value && (!best || +f.dataset.frame > +best.dataset.frame)) best = f; });
+    kids.forEach(function (f) { f.hidden = f !== best; });
+  });
+});
 document.addEventListener('change', function (e) { const t = e.target; if (t.dataset && t.dataset.nsl) { A.ui[t.dataset.nsl] = +t.value; A.render(); } });
 
 /* ---------------------------------------------------------------- drejeknap */

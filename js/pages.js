@@ -636,6 +636,14 @@ P.priceChart = function (it) {
 
 /* ================================================================ UDVIKLING */
 
+/* graf, der følger »Vis top«-slideren live: én version pr. antal, slideren skifter mellem dem */
+P.liveTop = function (keys, n, fn) {
+  const mx = Math.min(15, keys.length);
+  if (mx <= 2) return fn(n);
+  let h = '<div data-frames-of="ud_n">';
+  for (let nn = 2; nn <= mx; nn++) h += '<div data-frame="' + nn + '"' + (nn === Math.min(n, mx) ? '' : ' hidden') + '>' + fn(nn) + '</div>';
+  return h + '</div>';
+};
 P.udvMain = function () {
   const db = A.db;
   let h = head('Udvikling', 'Hvordan samlingen har ændret sig år for år. Vælg hvad der skal fordeles på, og om du vil se beholdningen eller årets køb.');
@@ -732,7 +740,10 @@ P.udvMain = function () {
         const tot = se.ys.reduce(function (a, v) { return a + v; }, 0);
         return '<div><div style="display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:14px;margin-bottom:2px"><span><span class="sw" style="background:' + se.color + ';display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px"></span>' + esc(se.name) + '</span><span class="faint num" style="font-weight:400">' + K.n0(se.ys[se.ys.length - 1]) + ' fl. i ' + years[years.length - 1] + '</span></div>' + U.lines(xs, [se], { h: 170, label: se.name + ' pr. år' }) + '</div>';
       }).join('') + '</div>'
-    : U.lines(xs, series, { label: 'Antal pr. år', h: series.length > 6 ? 380 : series.length > 4 ? 320 : 260 });
+    : P.liveTop(keys, n, function (nn) {
+        const se = keys.slice(0, nn).map(function (k, i) { return { name: nm(k), color: color(k, i), ys: years.map(function (y) { return val(y, k); }) }; });
+        return U.lines(xs, se, { label: 'Antal pr. år', h: se.length > 6 ? 380 : se.length > 4 ? 320 : 260 });
+      });
   // 2: andel – som standard pr. vintype, uanset »Fordel på«
   const adm = dim === 'cls' || distinct('cls') <= 1 ? 'valgt' : ui('ud_ad', 'cls');
   let aKeys = allKeys, aVal = val, aCol = color, aNm = nm;
