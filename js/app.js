@@ -57,22 +57,37 @@ A.load = async function () {
 };
 
 A.payloadUrl = function () { const s = K.settings(); return s.syncUrl + (s.syncUrl.indexOf('?') >= 0 ? '&' : '?') + 'key=' + encodeURIComponent(s.syncKey); };
-A.revalidate = async function (cached) {
+/* Hent nye data i baggrunden. Telefonen kan have mistet nettet et øjeblik (fx lige efter den vågner),
+   så der prøves igen et par gange, før der vises en besked, og igen når appen kommer i forgrunden. */
+A.revalidate = async function (cached, attempt) {
+  attempt = attempt || 0;
   try {
-    const res = await fetch(A.payloadUrl(), { redirect: 'follow' });
+    const res = await fetch(A.payloadUrl(), { redirect: 'follow', cache: 'no-store' });
     const p = await res.json();
     if (!p.ok) throw new Error(p.error || 'Ukendt fejl');
     const sig = function (x) { return JSON.stringify([x.status, (x.history || []).length, x.pendingList, x.ai, Object.keys(x.tables || {}).map(function (k) { return (x.tables[k] || '').length; })]); };
     const changed = sig(p) !== sig(cached);
     K.store.set('lastPayload', p);
+    A.lastFetch = Date.now();
+    const hadNotice = !!A.notice; A.notice = '';
     if (changed) { A.usePayload(p, true); return; }
-    A.src.refreshing = false; A.src.ai = !!p.ai; $('src-line').textContent = A.sourceText();
+    A.src.refreshing = false; A.src.live = true; A.src.ai = !!p.ai;
+    if (hadNotice) A.refresh(); else $('src-line').textContent = A.sourceText();
   } catch (e) {
+    if (attempt < 2) { setTimeout(function () { A.revalidate(cached, attempt + 1); }, attempt ? 6000 : 2000); return; }
     A.src.refreshing = false; A.src.live = false;
-    A.notice = 'Kunne ikke hente nye data fra synkroniseringen (' + (e.message || e) + '). Viser de senest hentede.';
+    const net = /load failed|failed to fetch|network/i.test(String(e.message || e));
+    A.notice = net ? 'Ingen forbindelse til din synkronisering lige nu. Viser de senest hentede data; der prøves igen, når appen åbnes.' : 'Kunne ikke hente nye data fra synkroniseringen (' + (e.message || e) + '). Viser de senest hentede.';
     A.refresh();
   }
 };
+document.addEventListener('visibilitychange', function () {
+  const s = K.settings();
+  if (document.visibilityState === 'visible' && s.syncUrl && s.syncKey && A.src && A.src.mode === 'sync' && (!A.lastFetch || Date.now() - A.lastFetch > 10 * 60000)) {
+    A.revalidate(K.store.get('lastPayload', {}) || {});
+  }
+});
+window.addEventListener('online', function () { if (A.notice && A.src && A.src.mode === 'sync') A.revalidate(K.store.get('lastPayload', {}) || {}); });
 A.usePayload = function (p, live, refreshing) {
   A.src = { mode: 'sync', live: live, refreshing: !!refreshing, status: p.status || {}, ai: !!p.ai, next: p.nextSync, pendingList: p.pendingList };
   A.history = p.history || [];
