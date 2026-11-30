@@ -639,9 +639,9 @@ P.priceChart = function (it) {
 /* graf, der følger »Vis top«-slideren live: én version pr. antal, slideren skifter mellem dem */
 P.liveTop = function (keys, n, fn) {
   const mx = Math.min(15, keys.length);
-  if (mx <= 2) return fn(n);
+  if (mx <= 1) return fn(n);
   let h = '<div data-frames-of="ud_n">';
-  for (let nn = 2; nn <= mx; nn++) h += '<div data-frame="' + nn + '"' + (nn === Math.min(n, mx) ? '' : ' hidden') + '>' + fn(nn) + '</div>';
+  for (let nn = 1; nn <= mx; nn++) h += '<div data-frame="' + nn + '"' + (nn === Math.min(n, mx) ? '' : ' hidden') + '>' + fn(nn) + '</div>';
   return h + '</div>';
 };
 P.udvMain = function () {
@@ -727,7 +727,7 @@ P.udvMain = function () {
   // værktøjslinje
   h += '<div class="toolbar">' + U.seg('ud_p', persp, pv) + '</div><div class="toolbar">' +
     '</div><div class="eyebrow" style="margin:4px 0 6px">Fordel på</div>' + U.chips('ud_d', [['total', 'I alt'], ['color', 'Farve'], ['cls', 'Vintype'], ['grape', 'Drue'], ['country', 'Land'], ['region', 'Region'], ['producer', 'Producent']].concat(db.hasStore ? [['store', 'Forhandler']] : []), dim) + '<div class="toolbar">' +
-    (dim === 'total' ? '' : U.numSlider('ud_n', 2, 15, n, 'Vis top')) +
+    (dim === 'total' ? '' : U.numSlider('ud_n', 1, 15, n, 'Vis top')) +
     (pv === 'buy' && purAll.some(isR) ? '<label class="inl">' + U.select('ud_r', [['nej', 'Uden »Restaurant«'], ['ja', 'Med »Restaurant«']], inclR ? 'ja' : 'nej') + '</label>' : '') + '</div>';
   if (autoNote) h += '<div class="note" style="margin:0 0 14px">' + e(autoNote) + '</div>';
   // 1: antal – én samlet graf, eller én lille graf pr. kategori med hver sin skala
@@ -775,12 +775,8 @@ P.udvMain = function () {
     fB.push('<div data-frame="' + y + '"' + hid + '>' + U.pie(parts, { part: 'legend' }) + '</div>');
   });
   // slideren sidder under hjulet, så fingeren ikke dækker det, man kigger på
-  h += '<div class="grid g2 section">' + panel('Fordeling', '<div data-frames-of="ud_y">' + fA.join('') + '</div>' + U.yearSlider('ud_y', years, yy, { frames: true }) + '<div data-frames-of="ud_y">' + fB.join('') + '</div>', { def: 'Træk i slideren, eller tryk ▶ for at se fordelingen ændre sig år for år.' });
-  // tabel med andel pr. år
-  const tb = '<div class="tw"><table class="dv"><thead><tr><th></th>' + years.slice(U.narrow() ? -3 : -6).map(function (y) { return '<th class="r">' + y + '</th>'; }).join('') + '</tr></thead><tbody>' +
-    allKeys.map(function (k) { return '<tr><td>' + esc(nm(k)) + '</td>' + years.slice(U.narrow() ? -3 : -6).map(function (y) { const t = ytot(y); return '<td class="r num"' + U.tipAttr(nm(k) + ' ' + y + ': ' + val(y, k) + ' af ' + t + ' fl.') + '>' + (t ? K.n0(val(y, k) / t * 100) + ' %' : '–') + '</td>'; }).join('') + '</tr>'; }).join('') +
-    '<tr><td class="faint">I alt</td>' + years.slice(U.narrow() ? -3 : -6).map(function (y) { return '<td class="r num faint">' + K.n0(ytot(y)) + '</td>'; }).join('') + '</tr></tbody></table></div>';
-  h += panel('Andel de seneste år', tb, { def: 'Procent af årets ' + label + '. Holder du musen over et tal, ser du antallet.' }) + '</div>';
+  h += '<div class="section">' + panel('Fordeling', '<div style="max-width:640px;margin:0 auto"><div data-frames-of="ud_y">' + fA.join('') + '</div>' + U.yearSlider('ud_y', years, yy, { frames: true }) + '<div data-frames-of="ud_y">' + fB.join('') + '</div></div>', { def: 'Træk i slideren, eller tryk ▶ for at se fordelingen ændre sig år for år.' });
+  h += '</div>';
   // følg én drue, evt. i én region, år for år
   {
     const gG = K.DIMS.grape.get, gR = K.DIMS.region.get;
