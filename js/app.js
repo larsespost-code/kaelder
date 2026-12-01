@@ -166,8 +166,15 @@ A.render = function () {
   const fn = P[A.route.page] || P.overblik;
   // bevar tekst, man er i gang med at skrive (fx en ret i Mad og vin), når siden tegnes om
   v.querySelectorAll('textarea[id],input[type=search][id]').forEach(function (el) { A.drafts[el.id] = el.value; });
+  // knaprækker, der kan rulles sidelæns, beholder deres position, når siden tegnes om
+  const samePage = A._lastPage === A.route.page;
+  const rowPos = samePage ? Array.prototype.map.call(v.querySelectorAll('.chiprow'), function (el) { return el.scrollLeft; }) : [];
+  const winY = samePage ? window.scrollY : null;
   try { v.innerHTML = fn(); } catch (e) { console.error(e); v.innerHTML = '<div class="note bad">Siden kunne ikke vises: ' + K.esc(e.message) + '</div>'; }
   v.querySelectorAll('textarea[id]').forEach(function (el) { if (!el.value && A.drafts[el.id]) el.value = A.drafts[el.id]; });
+  v.querySelectorAll('.chiprow').forEach(function (el, i) { if (rowPos[i]) el.scrollLeft = rowPos[i]; });
+  if (winY !== null && Math.abs(window.scrollY - winY) > 2) window.scrollTo(0, winY);
+  A._lastPage = A.route.page;
   if (A.paintDials) A.paintDials();
   A.renderNav();
   if (P.after) P.after();
