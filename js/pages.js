@@ -195,12 +195,12 @@ P.profil = function () {
     { v: s.vintages ? K.n0(s.vintages) : '–', l: 'Årgange', s: P.vintRange(it), reg: U.reg(it, name + ': efter årgang', 'vintage') }
   ]);
   const m = ui('pf_m', 'bottles');
-  const geoDim = { country: 'region', region: 'appellation', subregion: 'appellation', appellation: 'producer', vineyard: 'producer' }[dim];
+  const geoDim = { country: 'region', region: it.some(function (i) { return i.w.subregion; }) ? 'subregion' : 'appellation', subregion: 'appellation', appellation: 'producer', vineyard: 'producer' }[dim];
   h += '<div class="grid g2 section" style="margin-top:22px">';
   if (dim !== 'color') h += panel('Farve', U.stack(it, 'color'));
   if (dim !== 'cls') h += panel('Vintype', U.stack(it, 'cls'));
   h += '</div><div class="grid g3 section" style="margin-top:18px">';
-  if (geoDim) h += panel(K.DIMS[geoDim].label + 'r i ' + e(name), U.bars(it, geoDim, { measure: m, top: 12 }), { tools: U.measureSeg('pf_m', m) });
+  if (geoDim) h += panel(({ region: 'Regioner', subregion: 'Underområder', appellation: 'Appellationer', producer: 'Producenter' }[geoDim] || K.DIMS[geoDim].label) + ' i ' + e(name), U.bars(it, geoDim, { measure: m, top: 12 }), { tools: U.measureSeg('pf_m', m) });
   if (['region', 'country', 'subregion', 'appellation', 'vineyard'].indexOf(dim) < 0) h += panel('Regioner', U.bars(it, 'region', { measure: m, top: 12 }), { tools: geoDim ? '' : U.measureSeg('pf_m', m) });
   if (dim !== 'producer' && dim !== 'producerRaw' && geoDim !== 'producer') h += panel('Producenter', U.bars(it, 'producer', { measure: m, top: 12 }));
   if (dim !== 'grape') h += panel('Druer', U.bars(it, 'grape', { measure: m, top: 12 }));
@@ -275,6 +275,9 @@ P.geografi = function () {
   const m = ui('geo_m', 'bottles');
   h += '<div class="grid g2">' + panel('Lande', U.bars(it, 'country', { measure: m, top: 12 }), { tools: U.measureSeg('geo_m', m) }) +
     panel('Regioner', U.bars(it, 'region', { measure: m, top: 14 })) + '</div>';
+  // underområder samler fx Chablis, Chablis 1er Cru, Chablis Grand Cru og Petit Chablis under »Chablis«
+  const sub = it.filter(function (i) { return i.w.subregion; });
+  if (sub.length) h += '<div class="section" style="margin-top:14px">' + panel('Underområder', U.bars(sub, 'subregion', { measure: m, top: 14 }), { def: 'Underområder samler appellationerne i et område, fx Chablis med Petit Chablis, Chablis, 1er Cru og Grand Cru, eller Côte de Nuits med alle dens landsbyer.' }) + '</div>';
   h += '<div class="section" style="margin-top:14px">' + panel('Appellationer', U.bars(it.filter(function (i) { return i.w.appellation; }), 'appellation', { measure: m, top: 14 }), { def: K.n0(K.sum(it.filter(function (i) { return !i.w.appellation; }))) + ' fl. har ingen kendt appellation og er udeladt her.' }) + '</div>';
   return h;
 };
