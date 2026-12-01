@@ -108,7 +108,8 @@ P.locChips = function (title) {
   const locs = A.db.locations.filter(Boolean).sort(function (x, y) { return (cnt[y] || 0) - (cnt[x] || 0); });
   return (title ? '<div class="eyebrow" style="margin-bottom:6px">' + title + '</div>' : '') + '<div class="chiprow">' +
     b(!cur.size, '*', 'Alle', K.sum(A.all)) + (wkl.length ? b(wkOn, '#wk', 'Weekend', wkN) : '') +
-    locs.map(function (l) { return b(!wkOn && cur.has(l), l, l, cnt[l] || 0); }).join('') + '</div>';
+    locs.map(function (l) { return b(cur.has(l), l, l, cnt[l] || 0); }).join('') + '</div>' +
+    '<div class="faint" style="font-size:.8rem;margin:-2px 0 10px">' + (cur.size > 1 ? K.n0(K.sum(A.view)) + ' fl. på ' + cur.size + ' lokationer valgt. ' : '') + 'Tryk på flere lokationer for at lægge dem sammen.</div>';
 };
 P.samling = function () {
   let h = head('Min samling', filterNote(),
@@ -1339,7 +1340,7 @@ P.act = function (act, t, ev) {
     }
     case 'cfg-clear': K.saveSettings({ syncUrl: '', syncKey: '' }); K.store.del('lastPayload'); A.load().then(function () { A.refresh(); }); break;
     case 'cfg-wk': { const v = []; document.querySelectorAll('[data-act="cfg-wk"]').forEach(function (b) { if (b.checked) v.push(b.value); }); K.saveSettings({ weekendLocations: v }); if (s.syncUrl) A.post({ action: 'settings', settings: { weekendLocations: v } }).catch(function () { }); A.renderFilters(); } break;
-    case 'mad-loc': { const l = t.dataset.loc; const cur = K.filters.dims.location; const vals = cur && cur.mode === 'in' ? new Set(cur.vals) : new Set(); if (l === '*') vals.clear(); else if (l === '#wk') { vals.clear(); (K.settings().weekendLocations || []).forEach(function (x) { if (A.db.locations.indexOf(x) >= 0) vals.add(x); }); } else { const wk = (K.settings().weekendLocations || []).filter(function (x) { return A.db.locations.indexOf(x) >= 0; }); if (wk.length && vals.size === wk.length && wk.every(function (x) { return vals.has(x); })) vals.clear(); if (vals.has(l)) vals.delete(l); else vals.add(l); } A.setFilter('location', vals, 'in'); } break;
+    case 'mad-loc': { const l = t.dataset.loc; const cur = K.filters.dims.location; const vals = cur && cur.mode === 'in' ? new Set(cur.vals) : new Set(); if (l === '*') vals.clear(); else if (l === '#wk') { vals.clear(); (K.settings().weekendLocations || []).forEach(function (x) { if (A.db.locations.indexOf(x) >= 0) vals.add(x); }); } else { const wk = (K.settings().weekendLocations || []).filter(function (x) { return A.db.locations.indexOf(x) >= 0; }); if (vals.has(l)) vals.delete(l); else vals.add(l); } A.setFilter('location', vals, 'in'); } break;
     case 'cfg-cur': K.saveSettings({ currency: t.value }); A.refresh(); break;
     case 'cfg-rate': K.saveSettings({ dkkRate: +t.value || 7.46 }); A.refresh(); break;
     case 'alias-add': case 'alias-del': {
