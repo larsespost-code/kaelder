@@ -1860,15 +1860,18 @@ P.vinaar = function () {
   if (!A.db.hasPurchases) return h + '<div class="note">Dit vinår kræver købshistorikken fra CellarTracker (Purchase), og gerne forbrug (Consumed).</div>';
   const years = Array.from(new Set(A.db.purchases.map(function (p) { return p.date.getFullYear(); }))).sort(function (a, b) { return b - a; });
   const y = +ui('yr_y', years[0]);
-  const s = P.yearStats(y);
-  h += '<div class="toolbar" style="flex-wrap:nowrap">' + U.yearSlider('yr_y', years.slice().reverse(), y, { play: false }) + (s.ufuldstaendigt ? '<span class="tag">året er ikke slut</span>' : '') + '</div>';
-  h += U.kpis([
-    { v: K.n0(s.koebt.flasker), l: 'Købte flasker', s: s.sidste_aar.flasker ? (s.koebt.flasker >= s.sidste_aar.flasker ? '+' : '') + K.n0(s.koebt.flasker - s.sidste_aar.flasker) + ' mod ' + (y - 1) : '' },
-    { v: K.money(s.koebt.vaerdi_eur), l: 'Spenderet', s: s.koebt.gns_pris_eur ? 'gns. ' + K.money(s.koebt.gns_pris_eur) + ' pr. flaske' : '' },
-    { v: K.n0(s.koebt.nye_producenter_antal), l: 'Nye producenter' },
-    { v: typeof s.drukket === 'object' ? K.n0(s.drukket.flasker) : '–', l: 'Drukket' }
-  ]);
-  h += P.yearCharts(y);
+  // ét færdigt billede pr. år, så tal og grafer skifter løbende, mens man trækker i slideren
+  const block = function (yy) {
+    const s = P.yearStats(yy);
+    return (s.ufuldstaendigt ? '<div style="margin:0 0 10px"><span class="tag">' + yy + ' er ikke slut endnu</span></div>' : '') + U.kpis([
+      { v: K.n0(s.koebt.flasker), l: 'Købte flasker', s: s.sidste_aar.flasker ? (s.koebt.flasker >= s.sidste_aar.flasker ? '+' : '') + K.n0(s.koebt.flasker - s.sidste_aar.flasker) + ' mod ' + (yy - 1) : '' },
+      { v: K.money(s.koebt.vaerdi_eur), l: 'Spenderet', s: s.koebt.gns_pris_eur ? 'gns. ' + K.money(s.koebt.gns_pris_eur) + ' pr. flaske' : '' },
+      { v: K.n0(s.koebt.nye_producenter_antal), l: 'Nye producenter' },
+      { v: typeof s.drukket === 'object' ? K.n0(s.drukket.flasker) : '–', l: 'Drukket' }
+    ]) + P.yearCharts(yy);
+  };
+  h += '<div class="toolbar" style="flex-wrap:nowrap">' + U.yearSlider('yr_y', years.slice().reverse(), y, { play: false, frames: true, rerender: true }) + '</div>';
+  h += '<div data-frames-of="yr_y">' + years.map(function (yy) { return '<div data-frame="' + yy + '"' + (yy === y ? '' : ' hidden') + '>' + block(yy) + '</div>'; }).join('') + '</div>';
   const gate = aiGate();
   const res = A.ui['yr_res_' + y];
   h += '<div class="toolbar" style="margin-top:16px"><button class="btn pri" data-act="yr-run" data-y="' + y + '"' + (gate || A.yrBusy ? ' disabled' : '') + '>' + (A.yrBusy ? 'Skriver …' : res && !res.error ? 'Skriv igen' : 'Fortæl mit vinår') + '</button></div>';

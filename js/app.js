@@ -592,7 +592,7 @@ document.addEventListener('change', function (e) { const t = e.target; if (t.dat
     return y;
   };
   document.addEventListener('input', function (e) { const t = e.target; if (t.dataset && t.dataset.ysl) show(t); });
-  document.addEventListener('change', function (e) { const t = e.target; if (t.dataset && t.dataset.ysl && !t.dataset.frames) { A.ui[t.dataset.ysl] = +show(t); A.render(); } });
+  document.addEventListener('change', function (e) { const t = e.target; if (t.dataset && t.dataset.ysl && (!t.dataset.frames || t.dataset.rerender)) { A.ui[t.dataset.ysl] = +show(t); A.render(); } });
   let timer = null;
   document.addEventListener('click', function (e) {
     const b = e.target.closest && e.target.closest('[data-yplay]'); if (!b) return;
