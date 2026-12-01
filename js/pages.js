@@ -1692,9 +1692,14 @@ P.anaCompute = function () {
   const wd = new Array(7).fill(0); con.forEach(function (c) { wd[(c.date.getDay() + 6) % 7] += c.qty; });
   const mB = new Array(12).fill(0), mD = new Array(12).fill(0); pur.forEach(function (p) { mB[p.date.getMonth()] += p.qty; }); con.forEach(function (c) { mD[c.date.getMonth()] += c.qty; });
   const full = per.filter(function (r) { return !r.part; }).slice(-3);
-  const rate = full.length ? full.reduce(function (a, r) { return a + r.drunk; }, 0) / full.length : 0;
+  // forbrugstempo til »Kælderen rækker«: er der valgt lokationer, tælles kun flasker taget fra dem (CellarTracker registrerer lokationen på drukne flasker)
+  const lf = K.filters.dims.location;
+  const conL = lf ? con.filter(function (c) { const has = lf.vals.has(c.loc); return lf.mode === 'out' ? !has : has; }) : con;
+  const fy = full.map(function (r) { return r.y; });
+  const rate = fy.length ? conL.filter(function (c) { return fy.indexOf(c.date.getFullYear()) >= 0; }).reduce(function (a, c) { return a + c.qty; }, 0) / fy.length : 0;
+  const rateYears = fy.length ? fy[0] + (fy.length > 1 ? '–' + fy[fy.length - 1] : '') : '';
   const stock = K.sum(A.view);
-  return { per: per, wd: wd, mB: mB, mD: mD, rate: rate, stock: stock, held: held, hasCon: con.length > 0, pur: pur, con: con };
+  return { per: per, wd: wd, mB: mB, mD: mD, rate: rate, rateYears: rateYears, locOnly: !!lf, stock: stock, held: held, hasCon: con.length > 0, pur: pur, con: con };
 };
 /* Sæsonen: en drejeknap til månederne (året er cyklisk), og hvad du køber og drikker i den valgte måned */
 P.seasonDial = function (R) {
@@ -1737,7 +1742,7 @@ P.analyse = function () {
   const net = per.filter(function (r) { return !r.part; }).slice(-3);
   const netAvg = net.length ? net.reduce(function (a, r) { return a + r.bought - r.drunk; }, 0) / net.length : 0;
   h += U.kpis([
-    { v: yrs ? K.n1(yrs) + ' år' : '–', l: 'Kælderen rækker', s: R.rate ? 'ved ' + K.n0(R.rate) + ' flasker drukket om året (snit af de 3 seneste hele år)' : 'kræver forbrugsdata' },
+    { v: yrs ? K.n1(yrs) + ' år' : '–', l: 'Kælderen rækker', s: R.rate ? K.n0(R.stock) + ' flasker i kælderen ÷ ' + K.n0(R.rate) + ' drukket om året' + (R.locOnly ? ' fra de valgte lokationer' : '') + ' (snit ' + R.rateYears + ')' : 'kræver forbrugsdata' },
     { v: (netAvg >= 0 ? '+' : '') + K.n0(netAvg), l: 'Vækst pr. år', s: 'købt minus drukket, snit af de 3 seneste hele år' },
     { v: held.length ? K.n1(held[Math.floor(held.length / 2)] / 365) + ' år' : '–', l: 'Typisk tid i kælderen', s: held.length ? 'median fra køb til drukket (' + K.n0(held.length) + ' fl.)' : 'kræver forbrugsdata' }
   ]);
