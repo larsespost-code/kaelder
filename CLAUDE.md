@@ -3,6 +3,6 @@
 Statisk dashboard på GitHub Pages (`main`, roden) + Google Apps Script (`apps-script/Kaelder.gs`) i ejerens Google-konto.
 
 - Ved ændringer: opdater samme versionsnummer tre steder: `?v=` på script-tags og `window.APP_V` i `index.html`, og `version.json`. Appen tjekker `version.json` og genindlæser sig selv, når der er en ny udgave (telefoner cacher ellers gammel kode).
-- Apps Scriptet kan kun opdateres af ejeren (indsæt kode + Implementer › Administrer implementeringer › Ny version). Undgå ændringer i det; AI-instruktioner hører til i `js/ai.js`. Hvis scriptet skal ændres, så sig det før, og hold dashboardet bagudkompatibelt.
+- Apps Scriptet kan kun opdateres af ejeren (indsæt kode + Implementer › Administrer implementeringer › Ny version). Undgå ændringer i det. Hvis scriptet skal ændres, så sig det før, og hold dashboardet bagudkompatibelt.
 - Ingen AI i dashboardet (fravalgt af ejeren dec. 2026). Mad og vin er regelbaseret i `js/pairing.js`. Scriptets `action: 'llm'` er ubrugt.
 - Ingen kælderdata i repoet (offentligt). `*.csv` er ignoreret.
