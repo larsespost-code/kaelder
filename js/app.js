@@ -5,10 +5,10 @@ const A = window.A = { db: null, all: [], view: [], route: { page: 'overblik' },
 const $ = function (id) { return document.getElementById(id); };
 
 const PAGES = [
-  ['overblik', 'Overblik'], ['samling', 'Samling'], ['udforsk', 'Udforsk'], ['udvikling', 'Udvikling & værdi'], ['ai', 'Sommelier'], '-', ['lab', 'Cellar Lab']
+  ['overblik', 'Overblik'], ['samling', 'Samling'], ['udforsk', 'Udforsk'], ['udvikling', 'Udvikling & indsigt'], ['mad', 'Mad og vin'], '-', ['lab', 'Cellar Lab']
 ];
 /* Undersider samlet under én fane: side → [fane, ui-nøgle] */
-const SUB = { geografi: ['udforsk', 'uf'], druer: ['udforsk', 'uf'], producenter: ['udforsk', 'uf'], forhandlere: ['udforsk', 'uf'], vaerdi: ['udvikling', 'udv'], mad: ['ai', 'ai_v'], spoerg: ['ai', 'ai_v'], analyse: ['ai', 'ai_v'], aar: ['ai', 'ai_v'] };
+const SUB = { geografi: ['udforsk', 'uf'], druer: ['udforsk', 'uf'], producenter: ['udforsk', 'uf'], forhandlere: ['udforsk', 'uf'], vaerdi: ['udvikling', 'udv'], analyse: ['udvikling', 'udv'], aar: ['udvikling', 'udv'] };
 
 /* ---------------------------------------------------------------- datakilder */
 
@@ -433,25 +433,6 @@ A.post = async function (body, timeoutMs) {
   } finally { if (timer) clearTimeout(timer); }
 };
 
-/* AI: instruktioner og svarformater ligger i js/ai.js; Apps Scriptet tilføjer kun nøglen og sender videre. */
-A.llm = async function (task, messages) {
-  const t = AIT[task];
-  // opgaven kan selv bestemme modellen (fx den hurtige til at forstå spørgsmål); ellers bruges den valgte
-  const chosen = t.model || K.settings().aiModel || '';
-  const call = function (model, ms) { return A.post({ action: 'llm', system: t.system, schema: t.schema, shape: t.shape, messages: messages, model: model }, ms); };
-  let r = await call(chosen, chosen ? 75000 : 170000);
-  // svarer en valgt, tungere model ikke i tide, prøves standardmodellen (Flash-Lite), så man ikke står uden svar
-  if (chosen && r && !r.ok && /Intet svar efter/.test(r.error || '')) {
-    const r2 = await call('', 120000);
-    if (r2 && r2.ok) { r2.usage = Object.assign({}, r2.usage, { slow: chosen }); return r2; }
-    r = r2 || r;
-  }
-  if (r && !r.ok && /Ukendt handling/i.test(r.error || '')) r.error = 'Dit Apps Script kører stadig den gamle version. Indsæt den nye kode, og vælg Implementer › Administrer implementeringer › blyanten › Version: Ny version › Implementer.';
-  return r;
-};
-A.aiTask = function (task, question, payload) {
-  return A.llm(task, [{ role: 'user', content: (question ? 'Spørgsmål: ' + String(question).slice(0, 1000) + '\n\n' : '') + 'Data (JSON):\n' + JSON.stringify(payload || {}) }]);
-};
 
 /* ---------------------------------------------------------------- hændelser */
 
@@ -617,7 +598,7 @@ document.addEventListener('change', function (e) { const t = e.target; if (t.dat
 
 /* ---------------------------------------------------------------- swipe mellem fanerne (som i Blindervenner-dashboardet) */
 (function () {
-  const NO = '.chart,.hml,input,select,textarea,.seg,.toolbar,.chips,.drawer,#pop,.ysl,.dial,.chiprow,.nsl';
+  const NO = '.chart,.hml,input,select,textarea,.seg,.toolbar,.chips,.drawer,#pop,.ysl,.dial,.chiprow,.nsl,.mdsl';
   // tabeller og lister blokerer kun swipe, hvis de faktisk kan rulle sidelæns
   P.swipeBlocked = function (t) {
     if (t.closest(NO)) return true;
@@ -755,11 +736,11 @@ A.checkUpdate = function () {
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') A.checkUpdate(); });
 setTimeout(A.checkUpdate, 1500);
 
-/* test af en sprogmodel: en lille forespørgsel, der måler svartiden */
-A.testModel = async function (model) {
-  const t0 = Date.now();
-  const r = await A.post({ action: 'llm', system: 'Du er en testassistent.', shape: '{"ok":true,"hilsen":"…"}',
-    schema: { type: 'object', properties: { ok: { type: 'boolean' }, hilsen: { type: 'string' } }, required: ['ok', 'hilsen'], additionalProperties: false },
-    messages: [{ role: 'user', content: 'Svar med en kort, venlig dansk hilsen om vin.' }], model: model }, 60000);
-  return { ok: !!r.ok, secs: Math.round((Date.now() - t0) / 100) / 10, error: r.error || '', model: r.usage && r.usage.model, text: r.out && r.out.hilsen, fallback: r.usage && r.usage.fallback };
-};
+
+/* Mad og vin: finjusterings-sliderne opdaterer listen løbende */
+document.addEventListener('input', function (e) {
+  const t = e.target; if (!(t.dataset && t.dataset.md)) return;
+  const ov = Object.assign({}, A.ui.md_ov || {}); ov[t.dataset.md] = +t.value; A.ui.md_ov = ov;
+  const box = document.getElementById('md-res'); if (box) box.innerHTML = P.madResults();
+});
+document.addEventListener('change', function (e) { const t = e.target; if (t.dataset && t.dataset.md) A.render(); });

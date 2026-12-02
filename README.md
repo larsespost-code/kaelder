@@ -14,7 +14,7 @@ Et privat dashboard over vinsamlingen, bygget på dine data fra CellarTracker. D
 | Udvikling & værdi | Andele og antal over årene (farve, vintype, druer m.m.), lagkage for et valgt år, gennemsnitspris pr. købt flaske, priser og værdi i € eller kr. |
 | Cellar Lab | Fri analysebygger, bredde/dybde, vertikaler, horisontaler, årgangsunivers, diversitet, sjældne kombinationer |
 | Vinkort | Overskueligt vinkort (land › region › producent › vin) med antal; udskriv eller gem som PDF |
-| Sommelier | AI-funktioner: Spørg kælderen, Mad og vin, Analyse og Dit vinår (valgfrit, kræver API-nøgle) |
+| Mad og vin | Find de flasker i kælderen, der passer til en ret, med slidere og hurtigvalg (uden AI) |
 | Data & synk (tandhjulet) | Status, import, importlog, producentgrupper, weekendlokationer, valuta, sikkerhedskopi, kontroltal |
 
 Globale filtre (lokation, land, region, producent, drue, farve, vintype, årgang, pris, størrelse, forhandler m.fl.) gælder på alle sider. Flere valg inden for samme filter er »eller«, på tværs er »og«, og hvert filter kan vendes til »udelad valgte«.
@@ -65,40 +65,13 @@ I CellarTracker: **My Cellar › Wines › Export › CSV** (desktop-browser). V
 
 Ved hver import eller synkronisering, hvor beholdningen har ændret sig, gemmes en dateret observation. Dermed bygges udviklingen op fra første import. Forskellen mellem to observationer er en nettoændring (køber du tre og drikker to, ses +1), så den præsenteres aldrig som køb eller forbrug. Rigtige købs- og forbrugstrends kommer fra CellarTrackers `Purchase`- og `Consumed`-tabeller.
 
-## Sommelier: AI-funktioner (valgfrit)
+## Mad og vin
 
-Fire funktioner under fanen Sommelier. I alle fire beregner dashboardet tallene på dine egne data; sprogmodellen fortolker eller formulerer kun.
+Beskriv retten med hurtigvalg (fx Ceviche, Oksesteg, Indisk karry) eller ved at vælge hovedingrediens, tilberedning og smag, og finjustér tyngde, fedme, syre, chili og sødme med slidere. Listen viser med det samme de flasker i de valgte lokationer, der passer bedst, med en kort begrundelse.
 
-- **Spørg kælderen**: skriv et spørgsmål med dine egne ord, fx »Hvor mange Jura-hvide under 40 € har jeg i Køleskabet?«. Modellen oversætter spørgsmålet til filtre (land, region, producent, drue, lokation, årgang, pris, købsår m.m.), og dashboardet regner svaret ud. »Brug som filter« overfører udsnittet til resten af dashboardet.
-- **Mad og vin**: forslag til vine fra dine valgte lokationer til en ret.
-- **Analyse**: dashboardet beregner tendenser år for år (andele af farver, druer, regioner og lande, gennemsnitspris, producentkoncentration, nye producenter, alder ved køb og drik, forhandlere, sæson). Modellen finder både åbenlyse og mere skjulte mønstre og angiver de tal, de bygger på. Analysen følger de globale filtre.
-- **Dit vinår**: en opsummering af et valgt år: køb, opdagelser, forskydninger og hvad du drak.
+Der bruges ingen sprogmodel. Hver vin får en skønnet smagsprofil (fylde, syre, tannin, sødme, aromatik, fad/oxidation, bobler) ud fra vintype, drue, region og navn, og vinene scores efter klassiske parringsprincipper (syre mod fedme og syre, tannin mod protein og fedt, ingen tannin mod chili og fisk, sødme mod chili og dessert, bobler mod salt og fedme) og klassiske kombinationer. Profilerne er skøn over stilen, ikke beskrivelser af den enkelte flaske. Reglerne ligger i `js/pairing.js`.
 
-Der sendes kun aggregerede tal og vinnavne, aldrig adgangskoder eller personoplysninger.
-
-AI-instruktionerne og svarformaterne ligger i dashboardet (`js/ai.js`). Apps Scriptet sender dem blot videre til Gemini eller Claude med din nøgle, så AI-funktionerne kan forbedres uden at ændre scriptet.
-
-Funktionerne kan køre på **Gemini (gratis)** eller **Claude (betalt)**. Dashboardet sender retten og ID'erne på vinene i det aktuelle filterudsnit til dit script. Scriptet slår vinene op i den seneste beholdning og sender kun navn, årgang, type, drue, oprindelse, antal og størrelse til modellen. Det afviser ethvert forslag, der ikke er en vin med flasker tilbage i udsnittet.
-
-**Gratis med Gemini**
-
-1. Gå til <https://aistudio.google.com>, log ind med din Google-konto og vælg **Get API key** › **Create API key**. Der skal ikke tilknyttes betalingskort.
-2. Tilføj scriptegenskaben `GEMINI_API_KEY` i dit Apps Script-projekt.
-3. Genindlæs dashboardet.
-
-Standardmodellen er `gemini-flash-lite-latest`. Den svarer hurtigt og har en stor gratiskvote (i efteråret 2026 omkring 500 forespørgsler om dagen). Den kraftigere `gemini-flash-latest` hang uden svar, når den blev kaldt fra Apps Script, og har desuden kun omkring 20 gratis forespørgsler om dagen. Modellen kan ændres med scriptegenskaben `GEMINI_MODEL`; kør `testGeminiTrin` fra editoren for at se, hvilke modeller der svarer.
-
-Er dagskvoten brugt, skifter scriptet automatisk til reservemodellen `gemini-2.5-flash-lite`, og dashboardet viser en lille note om det. En brugt dagskvote huskes til Googles nulstilling (midnat i Californien, dvs. kl. 9 dansk tid). Reservemodellen kan ændres med `GEMINI_FALLBACK_MODEL` eller slås fra med `none`. Dine aktuelle grænser kan ses i AI Studio under Rate limits.
-
-Vær opmærksom på:
-
-- Gratisudgaven har en daglig kvote, og Google har flere gange ændret den uden varsel. Er kvoten brugt, viser siden en besked, og den nulstilles dagligt. Til få forespørgsler om ugen er det rigeligt.
-- Tilknytter du et betalingskort til Google-projektet, bliver forbruget betalt.
-- Tjek Googles vilkår for gratisudgaven: data sendt til gratis-API'et kan bruges af Google til at forbedre deres produkter. Det, der sendes, er din ret og vinlisten (ingen navne, adresser eller adgangskoder).
-
-**Claude (betalt)**
-
-Tilføj i stedet `ANTHROPIC_API_KEY` fra <https://console.anthropic.com>. Modellen er `claude-opus-5-5`, ca. 0,10–0,15 USD (under 1 kr.) pr. forespørgsel med ~270 vinposter. Er begge nøgler sat, bruges Claude; scriptegenskaben `AI_PROVIDER` = `gemini` eller `claude` tvinger et valg.
+Apps Scriptet har stadig et generisk AI-mellemled (`action: 'llm'`), men dashboardet bruger det ikke længere.
 
 ## Teknik
 

@@ -153,6 +153,16 @@ label.inl{display:inline-flex;gap:6px;align-items:center;font-size:15px}
 .ysl input[type=range]{flex:1;min-width:0;accent-color:#1F2A37;height:28px;touch-action:none}
 .ysl output{font-family:var(--f-display);font-weight:800;font-size:22px;min-width:3.2em;text-align:right}
 .yplay{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-size:13px;cursor:pointer}
+.mdfine{margin-top:12px;border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;background:var(--card)}
+.mdfine summary{cursor:pointer;font-weight:700}
+.mdsl{display:grid;gap:10px;margin-top:12px}
+.mdrow{display:grid;grid-template-columns:64px 44px minmax(0,1fr) 50px;gap:8px;align-items:center;font-size:14px}
+.mdrow .mdl{font-size:12px}.mdrow .mdl:last-child{text-align:right}
+.mdrow input[type=range]{width:100%;accent-color:#1F2A37;height:28px;touch-action:none}
+.mdscore{flex:none;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.mdscore.s4{background:#1F2A37;color:#fff}.mdscore.s3{background:#4A6A8C;color:#fff}.mdscore.s2{background:var(--line);color:var(--ink)}.mdscore.s1{background:transparent;color:var(--ink-3);border:1px solid var(--line)}
+.mdwhy{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:#2E6B47}
+.mdwhy.warn{color:#9A3B2E}
 .kpi.click{cursor:pointer;transition:border-color .15s}
 .kpi.click:hover{border-color:#1F2A37}
 .kpi.click .l::after{content:' ›';color:var(--ink-3)}
@@ -362,11 +372,11 @@ table.sl .sm{display:none}
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" aria-modal="true" role="dialog"><button class="x" id="drawer-x" aria-label="Luk">×</button><div id="drawer-body"></div></aside>
 <div class="pop" id="pop"></div>
-<script>window.APP_V = '202612020613';</script>
-<script src="js/core.js?v=202612020613"></script>
-<script src="js/ui.js?v=202612020613"></script>
-<script src="js/ai.js?v=202612020613"></script>
-<script src="js/pages.js?v=202612020613"></script>
-<script src="js/app.js?v=202612020613"></script>
+<script>window.APP_V = '202612020655';</script>
+<script src="js/core.js?v=202612020655"></script>
+<script src="js/ui.js?v=202612020655"></script>
+<script src="js/pairing.js?v=202612020655"></script>
+<script src="js/pages.js?v=202612020655"></script>
+<script src="js/app.js?v=202612020655"></script>
 </body>
 </html>

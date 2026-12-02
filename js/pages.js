@@ -950,7 +950,7 @@ P.showStore = function (st) {
 };
 P.udvikling = function () {
   const v = ui('udv', 'udvikling');
-  return subnav('udv', [['udvikling', 'Udvikling'], ['vaerdi', 'Værdi & priser']], 'udvikling') + (v === 'vaerdi' ? P.vaerdi() : P.udvMain());
+  return subnav('udv', [['udvikling', 'Udvikling'], ['vaerdi', 'Værdi & priser'], ['analyse', 'Analyse'], ['aar', 'Dit vinår']], 'udvikling') + (v === 'vaerdi' ? P.vaerdi() : v === 'analyse' ? P.analyse() : v === 'aar' ? P.vinaar() : P.udvMain());
 };
 
 /* ================================================================ CELLAR LAB */
@@ -1175,58 +1175,61 @@ P.wineList = function (items, opts) {
 
 /* ================================================================ MAD OG VIN */
 
+/* ---------------------------------------------------------------- Mad og vin: vælg retten, se hvilke af dine flasker der passer */
 P.mad = function () {
-  let h = head('Mad og vin', 'Beskriv retten eller menuen med dine egne ord. Forslagene vælges kun blandt vine i din kælder, som passer til de aktive filtre. Forslag er inspiration, ikke drikkeråd.');
-  const s = K.settings();
-  if (!s.syncUrl || !s.syncKey || A.src.mode !== 'sync') return h + '<div class="note">Mad og vin bruger en sprogmodel (Gemini eller Claude) via dit eget Apps Script. Sæt først synkroniseringen op under <a href="#data" data-nav="data">Data & synk</a>, og tilføj derefter en API-nøgle som scriptegenskab: <span class="mono">GEMINI_API_KEY</span> (gratis fra Google AI Studio) eller <span class="mono">ANTHROPIC_API_KEY</span> (Claude, betalt). Resten af dashboardet virker uden.</div>';
-  if (!A.src.ai) return h + '<div class="note">Synkroniseringen kører, men der er ingen API-nøgle. Tilføj scriptegenskaben <span class="mono">GEMINI_API_KEY</span> (gratis) eller <span class="mono">ANTHROPIC_API_KEY</span> i dit Apps Script-projekt, og genindlæs siden.</div>';
-  const chat = A.chat = A.chat || [];
-  const n = U.wineRows(A.view).length;
-  h += P.locChips('Hvor skal vinen komme fra?');
-  h += '<div class="note" style="margin-bottom:16px">Søger blandt <b>' + n + ' vinposter</b> (' + K.n0(K.sum(A.view)) + ' fl.) · ' + e(K.activeFilterCount() ? P.filterDesc() : 'hele samlingen') + (A.db.hasLoc ? '' : ' · lokation kendes ikke, så fysisk placering kan ikke garanteres') + '. Justér filtrene foroven for at afgrænse.</div>';
-  h += '<div class="chat">' + chat.map(function (m) {
-    if (m.role === 'user') return '<div class="msg u">' + e(m.text) + '</div>';
-    if (m.error) return '<div class="note bad">' + e(m.error) + '</div>';
-    return '<div class="msg">' + (m.note ? '<p>' + e(m.note) + '</p>' : '') + '<div class="grid" style="gap:10px">' + (m.picks || []).map(function (p) {
-      const w = A.db.wines.get(p.id); if (!w) return '';
-      return '<div class="pickc"><span class="role">' + e(p.role) + '</span><button class="link" style="text-align:left;font-weight:600" data-wine="' + e(w.id) + '">' + e(w.producerRaw + ' ' + w.label + ' ' + (w.nv ? 'NV' : w.vintage)) + '</button><span class="faint" style="font-size:.82rem">' + e(w.cls + ' · ' + w.master + ' · ' + w.regionDa) + ' · ' + p.qty + ' fl.' + (w.price ? ' · ' + K.money(w.price) : '') + '</span><span>' + e(p.why) + '</span>' + (p.caveat ? '<span class="muted" style="font-size:.86rem">Forbehold: ' + e(p.caveat) + '</span>' : '') + '</div>';
-    }).join('') + '</div>' + (m.usage ? fbNote(m.usage) + '<div class="faint" style="font-size:.75rem;margin-top:6px">' + e(m.usage.provider || '') + ' · ' + m.candidates + ' kandidater sendt · ' + K.n0(m.usage.input) + ' input- og ' + K.n0(m.usage.output) + ' output-tokens' + (m.rejected && m.rejected.length ? ' · ' + m.rejected.length + ' ugyldige forslag frasorteret' : '') + '</div>' : '') + '</div>';
-  }).join('') + (A.chatBusy ? '<div class="muted">Sommelieren tænker …</div>' : '') + '</div>';
-  const bud = ui('mad_b', '');
-  const dishes = ['Stegt kylling', 'Pizza', 'Fisk i smørsauce', 'Oksesteg', 'Indisk karry', 'Pasta med svampe', 'Sushi', 'Ostebord', 'Grillet lam', 'Thai'];
-  h += '<div style="margin-top:18px"><div class="eyebrow" style="margin-bottom:6px">Maks pris pr. flaske</div>' + U.chips('mad_b', [['', 'Ingen grænse'], ['20', '20 €'], ['30', '30 €'], ['40', '40 €'], ['60', '60 €'], ['100', '100 €']], bud) +
-    (chat.length ? '' : '<div class="eyebrow" style="margin:8px 0 6px">Hurtigt valg</div><div class="chiprow">' + dishes.map(function (d) { return '<button type="button" class="fbtn" data-act="mad-dish" data-dish="' + e(d) + '">' + e(d) + '</button>'; }).join('') + '</div>') + '</div>';
-  h += '<div style="margin-top:18px;display:grid;gap:8px"><textarea id="mad-q" rows="3" placeholder="' + (chat.length ? 'Fx »Kun Jura«, »Hvad hvis jeg bruger rødvinssauce?«, »Kun vine jeg har mindst to af«' : 'Fx »Pighvar stegt på benet, beurre blanc med citron, grillede porrer og svampe. Gerne hvid fra Jura, ikke blandt de dyreste.«') + '"></textarea>' +
-    '<div style="display:flex;gap:8px"><button class="btn pri" data-act="mad-send"' + (A.chatBusy ? ' disabled' : '') + '>' + (chat.length ? 'Send' : 'Find vin') + '</button>' + (chat.length ? '<button class="btn" data-act="mad-reset">Ny ret</button>' : '') + '</div></div>';
+  let h = head('Mad og vin', 'Beskriv retten med et par tryk, så viser listen de flasker i din kælder, der passer bedst, og hvorfor. Smagsprofilerne er skøn ud fra vintype, drue, region og navn.');
+  const main = ui('md_main', ''), prep = ui('md_prep', ''), fl = ui('md_fl', []);
+  const preset = PAIR.PRESETS.find(function (x) { return x[1] === main && x[2] === prep && x[3].length === fl.length && x[3].every(function (f) { return fl.indexOf(f) >= 0; }); });
+  const chip = function (act, val, label, on) { return '<button type="button" class="fbtn' + (on ? ' loc' : '') + '" data-act="' + act + '" data-v="' + e(val) + '" aria-pressed="' + !!on + '">' + e(label) + '</button>'; };
+  h += '<div class="eyebrow" style="margin-bottom:6px">Hurtigvalg</div><div class="chiprow">' + PAIR.PRESETS.map(function (x) { return chip('md-preset', x[0], x[0], preset === x); }).join('') + '</div>';
+  h += '<div class="eyebrow" style="margin:6px 0 6px">Hovedingrediens</div><div class="chiprow">' + PAIR.MAINS.map(function (x) { return chip('md-main', x[0], x[1], main === x[0]); }).join('') + '</div>';
+  h += '<div class="eyebrow" style="margin:6px 0 6px">Tilberedning</div><div class="chiprow">' + PAIR.PREP.map(function (x) { return chip('md-prep', x[0], x[1], prep === x[0]); }).join('') + '</div>';
+  h += '<div class="eyebrow" style="margin:6px 0 6px">Smag og sauce <span class="faint" style="text-transform:none;letter-spacing:0;font-weight:400">vælg gerne flere</span></div><div class="toolbar" style="gap:6px">' + PAIR.FLAVORS.map(function (x) { return chip('md-fl', x[0], x[1], fl.indexOf(x[0]) >= 0); }).join('') + '</div>';
+  if (!main) return h + '<div class="empty" style="margin-top:14px">Vælg et hurtigvalg eller en hovedingrediens.</div>';
+  // finjustering: værdierne starter ud fra valgene og kan skubbes med sliderne
+  const d = P.madDish();
+  const sl = [['W', 'Tyngde', 'let', 'kraftig'], ['F', 'Fedme', 'mager', 'fed'], ['Ac', 'Syre', 'mild', 'syrlig'], ['H', 'Chili', 'ingen', 'stærk'], ['S', 'Sødme', 'ingen', 'sød']];
+  h += '<details class="mdfine"' + (ui('md_open', '') ? ' open' : '') + '><summary data-act="md-open">Finjustér retten</summary><div class="mdsl">' + sl.map(function (x) {
+    return '<label class="mdrow"><span>' + x[1] + '</span><span class="faint mdl">' + x[2] + '</span><input type="range" min="0" max="5" step="0.5" value="' + d[x[0]] + '" data-md="' + x[0] + '"><span class="faint mdl">' + x[3] + '</span></label>';
+  }).join('') + (Object.keys(ui('md_ov', {})).length ? '<button class="link" data-act="md-unov" style="margin-top:4px">Nulstil finjustering</button>' : '') + '</div></details>';
+  h += '<div style="margin-top:14px">' + P.locChips('Hvor skal vinen komme fra?') + '</div>';
+  h += '<div class="eyebrow" style="margin:0 0 6px">Maks pris pr. flaske</div>' + U.chips('mad_b', [['', 'Ingen grænse'], ['20', '20 €'], ['30', '30 €'], ['40', '40 €'], ['60', '60 €'], ['100', '100 €']], ui('mad_b', ''));
+  h += '<div id="md-res">' + P.madResults() + '</div>';
+  return h;
+};
+P.madDish = function () {
+  const d = PAIR.dish(ui('md_main', ''), ui('md_prep', ''), ui('md_fl', []));
+  const ov = ui('md_ov', {}); Object.keys(ov).forEach(function (k) { d[k] = ov[k]; });
+  return d;
+};
+P.madResults = function () {
+  const d = P.madDish();
+  const bud = +(ui('mad_b', '') || 0);
+  const byW = new Map();
+  A.view.forEach(function (i) { const w = i.w; if (bud && !(w.price > 0 && w.price <= bud)) return; if (!byW.has(w.id)) byW.set(w.id, { w: w, qty: 0, locs: {} }); const o = byW.get(w.id); o.qty += i.qty; if (i.loc) o.locs[i.loc] = (o.locs[i.loc] || 0) + i.qty; });
+  const list = Array.from(byW.values()).map(function (o) { o.r = PAIR.score(o.w, d); return o; }).sort(function (a, b) { return b.r.s - a.r.s || (a.w.price || 999) - (b.w.price || 999); });
+  const n = +ui('md_n', 8);
+  let h = '<div class="note" style="margin:14px 0 12px"><b>Vi leder efter:</b> ' + e(PAIR.target(d).join(' · ')) + '.</div>';
+  if (!list.length) return h + '<div class="empty">Ingen flasker i udsnittet' + (bud ? ' med kendt pris under ' + bud + ' €' : '') + '. Vælg flere lokationer eller hæv prisgrænsen.</div>';
+  h += '<div class="grid" style="gap:10px">' + list.slice(0, n).map(function (o) {
+    const w = o.w, r = o.r, lab = PAIR.label(r.s);
+    const locs = Object.keys(o.locs).sort(function (a, b) { return o.locs[b] - o.locs[a]; }).join(', ');
+    return '<div class="pickc mdc"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><button class="link" style="text-align:left;font-weight:700" data-wine="' + e(w.id) + '">' + e(w.producerRaw + ' ' + w.label + ' ' + (w.nv ? 'NV' : w.vintage)) + '</button>' +
+      '<span class="mdscore s' + (r.s >= 86 ? 4 : r.s >= 74 ? 3 : r.s >= 60 ? 2 : 1) + '">' + lab + '</span></div>' +
+      '<span class="faint" style="font-size:.84rem">' + e([w.cls, w.master !== K.UNKNOWN ? w.master : '', w.regionDa].filter(Boolean).join(' · ')) + ' · ' + o.qty + ' fl.' + (locs ? ' · ' + e(locs) : '') + (w.price ? ' · ' + K.money(w.price) : '') + '</span>' +
+      (r.why.length ? '<div class="mdwhy">' + r.why.map(function (x) { return '<span>✓ ' + e(x) + '</span>'; }).join('') + '</div>' : '') +
+      (r.warn.length ? '<div class="mdwhy warn">' + r.warn.map(function (x) { return '<span>! ' + e(x) + '</span>'; }).join('') + '</div>' : '') + '</div>';
+  }).join('') + '</div>';
+  if (list.length > n) h += '<div style="margin-top:10px"><button class="link" data-seg="md_n" data-val="' + (n + 8) + '">Vis flere (' + (list.length - n) + ' mere)</button></div>';
+  // de klassiske faldgruber blandt vintyperne i udsnittet
+  const bad = list.slice().reverse().filter(function (o) { return o.r.warn.length; }).slice(0, 3);
+  if (bad.length) h += '<div class="faint" style="font-size:.84rem;margin-top:14px"><b>Undgå fx:</b> ' + bad.map(function (o) { return e(o.w.producerRaw + ' ' + o.w.label) + ' (' + e(o.r.warn[0].toLowerCase()) + ')'; }).join(' · ') + '</div>';
   return h;
 };
 
 /* ================================================================ DATA & SYNK */
 
 /* valg af Gemini-model med test, så man kan prøve en skarpere model uden at røre Apps Scriptet */
-P.MODELS = [
-  ['', 'Flash-Lite', 'Standard. Svarer på et sekund og har den største gratis kvote (ca. 500 om dagen).'],
-  ['gemini-3.8-flash', 'Gemini 3.8 Flash', 'Skarpere, men meget langsom fra Apps Script: et rigtigt spørgsmål tog 4–5 minutter i december 2026. Svarer den ikke på 75 sekunder, bruges Flash-Lite i stedet.'],
-  ['gemini-flash-latest', 'Nyeste Flash (alias)', 'Peger på Googles nyeste Flash. Hang uden svar fra Apps Script i november 2026; test før brug.']
-];
-P.modelPanel = function () {
-  const cur = K.settings().aiModel || '';
-  const tests = A.modelTests || {};
-  const rows = P.MODELS.map(function (m) {
-    const t = tests[m[0]];
-    const res = !t ? '' : t.busy ? '<span class="faint">Tester … (op til 60 sek.)</span>' : t.ok ? '<span style="color:#2E7D4F;font-weight:600">Virker · ' + K.n1(t.secs) + ' sek.</span>' + (t.fallback ? ' <span class="faint">(svarede via reservemodel)</span>' : '') : '<span style="color:#A33;font-weight:600">Virker ikke</span> <span class="faint">' + e(t.error) + '</span>';
-    return '<div style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)">' +
-      '<input type="radio" name="aimodel" data-act="ai-model" value="' + e(m[0]) + '"' + (m[0] === cur ? ' checked' : '') + ' style="margin-top:4px" aria-label="' + e(m[1]) + '">' +
-      '<div><b>' + e(m[1]) + '</b>' + (m[0] === cur ? ' <span class="tag">i brug</span>' : '') + '<div class="faint" style="font-size:.86rem">' + e(m[2]) + '</div>' +
-      '<div style="margin-top:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn sm" data-act="ai-test" data-model="' + e(m[0]) + '"' + (t && t.busy ? ' disabled' : '') + '>Test</button>' + res + '</div></div></div>';
-  }).join('');
-  const custom = cur && !P.MODELS.some(function (m) { return m[0] === cur; }) ? cur : '';
-  const ct = tests['#custom'];
-  const cres = !ct ? '' : ct.busy ? '<span class="faint">Tester …</span>' : ct.ok ? '<span style="color:#2E7D4F;font-weight:600">Virker · ' + K.n1(ct.secs) + ' sek.</span>' : '<span style="color:#A33;font-weight:600">Virker ikke</span> <span class="faint">' + e(ct.error) + '</span>';
-  const other = '<div style="padding:12px 0"><b>Andet modelnavn</b>' + (custom ? ' <span class="tag">i brug</span>' : '') + '<div class="faint" style="font-size:.86rem">Hvis Google anbefaler en anden model i en fejlbesked, kan du skrive navnet her, fx gemini-3.8-flash.</div>' +
-    '<div style="margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="ai-custom" value="' + e(custom || A.ui.aiCustom || '') + '" placeholder="gemini-…" style="flex:1;min-width:160px;max-width:260px"><button class="btn sm" data-act="ai-test-custom">Test</button><button class="btn sm" data-act="ai-use-custom">Brug</button>' + cres + '</div></div>';
-  return panel('AI-model', '<p class="muted" style="margin:0 0 4px">Vælg hvilken Gemini-model Sommelier-fanen bruger. Tryk »Test« først: den sender en lille forespørgsel og viser, om modellen svarer, og hvor hurtigt.</p>' + rows + other);
-};
 P.data = function () {
   const s = K.settings(); const db = A.db;
   let h = head('Data & synkronisering', 'Du registrerer alt i CellarTracker. Dashboardet læser kun dine data og gemmer en dateret observation, hver gang beholdningen ændrer sig.');
@@ -1244,7 +1247,6 @@ P.data = function () {
     panel('Datakilder', P.sourceMatrix()) + '</div>';
   // staged import
   if (A.staged) h += '<div class="section">' + P.stagedView() + '</div>';
-  if (A.src.mode === 'sync' && A.src.ai && A.src.aiProvider !== 'claude') h += '<div class="section">' + P.modelPanel() + '</div>';
   // sync setup + upload
   h += '<div class="grid g2 section">' + panel('Automatisk synkronisering', '<p class="muted" style="margin-top:0">Et lille Google Apps Script i din egen Google-konto henter dine data fra CellarTracker hver nat og ved »Opdater nu«. Vejledningen står i <span class="mono">kaelder/README.md</span>; scriptet ligger i <span class="mono">kaelder/apps-script/Kaelder.gs</span>.</p>' +
     '<div style="display:grid;gap:8px"><label>Webapp-URL<br><input type="url" id="cfg-url" value="' + e(s.syncUrl) + '" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%"></label>' +
@@ -1360,68 +1362,15 @@ P.act = function (act, t, ev) {
       const o = { app: 'min-kaelder', time: new Date().toISOString(), tables: K.store.get('tables', null), history: K.store.get('history', []), catalog: K.store.get('catalog', {}), aliases: K.store.get('aliases', null), log: K.store.get('log', []), settings: Object.assign({}, K.settings(), { syncKey: '' }) };
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = 'min-kaelder-backup-' + o.time.slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove(); break;
     }
-    case 'mad-send': P.madSend(); break;
-    case 'ai-model': K.saveSettings({ aiModel: t.value }); A.render(); break;
-    case 'ai-test-custom': { const m = (document.getElementById('ai-custom').value || '').trim(); if (!/^gemini-[a-z0-9.\-]+$/.test(m)) { alert('Skriv et modelnavn, der starter med gemini-'); break; } A.ui.aiCustom = m; A.modelTests = A.modelTests || {}; A.modelTests['#custom'] = { busy: true }; A.render();
-      A.testModel(m).then(function (r) { A.modelTests['#custom'] = r; if (A.route.page === 'data') A.render(); }); } break;
-    case 'ai-use-custom': { const m = (document.getElementById('ai-custom').value || '').trim(); if (/^gemini-[a-z0-9.\-]+$/.test(m)) { A.ui.aiCustom = m; K.saveSettings({ aiModel: m }); A.render(); } } break;
-    case 'ai-test': { const m = t.dataset.model; A.modelTests = A.modelTests || {}; A.modelTests[m] = { busy: true }; A.render();
-      A.testModel(m).then(function (r) { A.modelTests[m] = r; if (A.route.page === 'data') A.render(); }); } break;
+    case 'md-preset': { const x = PAIR.PRESETS.find(function (p) { return p[0] === t.dataset.v; }); if (x) { A.ui.md_main = x[1]; A.ui.md_prep = x[2]; A.ui.md_fl = x[3].slice(); A.ui.md_ov = {}; A.ui.md_n = 8; A.render(); } } break;
+    case 'md-main': A.ui.md_main = A.ui.md_main === t.dataset.v ? '' : t.dataset.v; A.ui.md_ov = {}; A.ui.md_n = 8; A.render(); break;
+    case 'md-prep': A.ui.md_prep = A.ui.md_prep === t.dataset.v ? '' : t.dataset.v; A.ui.md_ov = {}; A.render(); break;
+    case 'md-fl': { const f = (A.ui.md_fl || []).slice(); const i = f.indexOf(t.dataset.v); if (i >= 0) f.splice(i, 1); else f.push(t.dataset.v); A.ui.md_fl = f; A.ui.md_ov = {}; A.render(); } break;
+    case 'md-unov': A.ui.md_ov = {}; A.render(); break;
+    case 'md-open': setTimeout(function () { const dd = document.querySelector('.mdfine'); A.ui.md_open = dd && dd.open ? '1' : ''; }, 0); break;
     case 'lab-recipe': A.ui.b_r = t.dataset.r; A.ui.b_c = t.dataset.c; A.ui.b_m = t.dataset.m; A.ui.b_v = t.dataset.v; A.ui.b_p = t.dataset.p; A.render(); { const el = document.getElementById('lab-builder'); if (el) el.scrollIntoView({ block: 'start' }); } break;
-    case 'mad-dish': { const ta = document.getElementById('mad-q'); if (ta) { ta.value = ta.value.trim() ? ta.value.trim() + ', ' + t.dataset.dish.toLowerCase() : t.dataset.dish; A.drafts['mad-q'] = ta.value; ta.focus(); } } break;
     case 'pr-tog': { const key = 'pr_sel_' + t.dataset.dim; const cur = (A.ui[key] || []).slice(); const k = t.dataset.k; const i = cur.indexOf(k); if (i >= 0) cur.splice(i, 1); else cur.push(k); A.ui[key] = cur; A.render(); } break;
-    case 'ask-send': P.askSend(document.getElementById('ask-q').value); break;
-    case 'ask-ex': P.askSend(t.dataset.q); break;
-    case 'ask-clear': A.askLog = []; A.render(); break;
-    case 'ask-apply': { const q = A.askLog[+t.dataset.i]; if (q && q.f) { K.filters = K.cloneFilters(q.f); A.go('samling'); A.refresh(); } } break;
-    case 'ins-run': P.insRun(); break;
-    case 'yr-run': P.yrRun(+t.dataset.y); break;
-    case 'mad-reset': A.chat = []; A.render(); break;
   }
-};
-P.madSend = async function () {
-  const ta = document.getElementById('mad-q'); const q = ta.value.trim(); if (!q || A.chatBusy) return;
-  ta.value = ''; A.drafts['mad-q'] = '';
-  A.chat.push({ role: 'user', text: q });
-  // kandidaterne er vinene i det aktuelle udsnit (lokationer/filtre), med antal
-  const cands = {};
-  A.view.forEach(function (i) { const w = i.w; if (!cands[w.id]) cands[w.id] = { w: w, qty: 0, size: i.size }; cands[w.id].qty += i.qty; });
-  const bud = +(A.ui.mad_b || 0);
-  if (bud) Object.keys(cands).forEach(function (k) { const p = cands[k].w.price; if (!(p > 0 && p <= bud)) delete cands[k]; });
-  const list = Object.keys(cands).map(function (k) { return cands[k]; }).filter(function (c) { return c.qty > 0; });
-  if (!list.length) { A.chat.push({ role: 'assistant', picks: [], note: bud ? 'Ingen vine med kendt pris under ' + bud + ' € i udsnittet. Hæv grænsen eller vælg flere lokationer.' : 'Ingen vine i udsnittet. Vælg flere lokationer eller ryd filtrene.' }); A.render(); return; }
-  const lines = list.map(function (c) { const w = c.w;
-    return [w.id, w.producerRaw, w.name, w.nv ? 'NV' : w.vintage, w.type || w.cls, w.varietal, [w.countryDa, w.regionDa, w.subregion, w.appellation].filter(Boolean).join(', '), c.qty + ' fl.', c.size || '', w.price > 0 ? Math.round(w.price) + ' EUR' : 'pris ukendt'].join(' | '); }).join('\n');
-  const dish = A.chat.filter(function (m) { return m.role === 'user'; }).map(function (m) { return m.text; }).join('\n\nOpfølgning: ');
-  const dishFull = dish + (bud ? '\n\n(Alle vine på listen koster højst ' + bud + ' € pr. flaske.)' : '');
-  const msgs = [];
-  A.chat.slice(0, -1).slice(-8).forEach(function (m) {
-    if (m.role === 'user') msgs.push({ role: 'user', content: m.text });
-    else if (!m.error) msgs.push({ role: 'assistant', content: JSON.stringify({ picks: (m.picks || []).map(function (p) { return { id: p.id, role: p.role }; }), note: m.note || '' }) });
-  });
-  while (msgs.length && msgs[0].role !== 'user') msgs.shift();
-  msgs.push({ role: 'user', content: 'Ret/ønsker:\n' + dishFull + '\n\nVine i kælderen (ID | producent | vin | årgang | type | drue | oprindelse | antal | størrelse | pris pr. flaske):\n' + lines });
-  A.chatBusy = true; A.render();
-  try {
-    const r = await A.llm('pair', msgs);
-    if (!r.ok) A.chat.push({ role: 'assistant', error: r.error });
-    else {
-      const out = r.out || {}; const valid = [], rejected = [];
-      (out.picks || []).forEach(function (p) {
-        const c = cands[String(p.id)];
-        if (c && !valid.some(function (v) { return v.id === c.w.id; })) valid.push({ id: c.w.id, role: p.role, why: p.why, caveat: p.caveat, qty: c.qty });
-        else rejected.push(String(p.id));
-      });
-      // prisloft i ønskerne håndhæves også her (fx »max 40 euro«, »under 30 €«)
-      const cap = (dish.match(/(?:max|maks|maksimalt|højst|under|op til)\.?\s*(\d+(?:[.,]\d+)?)\s*(?:€|eur|euro)/i) || [])[1];
-      let note = out.note || '';
-      let picks = valid;
-      if (cap) { const c = parseFloat(cap.replace(',', '.')); const over = picks.filter(function (p) { const w = A.db.wines.get(p.id); return w && w.price > c; });
-        if (over.length) { picks = picks.filter(function (p) { return over.indexOf(p) < 0; }); note = (note ? note + ' ' : '') + over.length + ' forslag over ' + c + ' € pr. flaske er sorteret fra.'; } }
-      A.chat.push({ role: 'assistant', picks: picks.slice(0, 5), rejected: rejected, note: note, candidates: list.length, usage: r.usage });
-    }
-  } catch (err) { A.chat.push({ role: 'assistant', error: 'Kunne ikke kontakte AI-tjenesten: ' + (err.message || err) + '. Dashboardet virker fortsat uden.' }); }
-  A.chatBusy = false; A.render();
 };
 
 
@@ -1457,213 +1406,14 @@ P.after = function () {
 
 /* ================================================================ AI: Spørg kælderen, Analyse, Dit vinår */
 
-const aiReady = function () { const s = K.settings(); return !!(s.syncUrl && s.syncKey && A.src.mode === 'sync' && A.src.ai); };
-const aiGate = function () {
-  if (aiReady()) return '';
-  const s = K.settings();
-  if (!s.syncUrl || A.src.mode !== 'sync') return '<div class="note">Denne funktion bruger en sprogmodel (Gemini eller Claude) via dit eget Apps Script. Sæt synkroniseringen op under tandhjulet (Data & synk) og tilføj <span class="mono">GEMINI_API_KEY</span> som scriptegenskab.</div>';
-  return '<div class="note">Synkroniseringen kører, men der er ingen API-nøgle. Tilføj scriptegenskaben <span class="mono">GEMINI_API_KEY</span> i dit Apps Script-projekt og genindlæs siden.</div>';
-};
 const isRest = function (p) { return /^restaurant$/i.test(p.store || ''); };
 const evItem = function (e) { return { w: e.w, qty: e.qty, price: e.price || 0, ml: 750, loc: '', store: e.store || '' }; };
-const fbNote = function (u) { if (u && u.slow) return '<div class="note" style="margin-top:8px;font-size:.85rem">Den valgte model (' + e(u.slow) + ') svarede ikke inden for 75 sekunder, så svaret kommer fra standardmodellen Flash-Lite.</div>'; return u && u.fallback ? '<div class="note" style="margin-top:8px;font-size:.85rem">Svaret kommer fra reservemodellen, fordi dagens gratiskvote til hovedmodellen er brugt. Hovedmodellen er tilbage i morgen.</div>' : ''; };
-const usageLine = function (u) { return u ? fbNote(u) + '<div class="faint" style="font-size:.75rem;margin-top:8px">' + e((u.provider || '') + ' · ' + (u.model || '')) + ' · ' + K.n0(u.input) + ' input- og ' + K.n0(u.output) + ' output-tokens</div>' : ''; };
 const r1 = function (v) { return Math.round(v * 10) / 10; };
 
-P.ai = function () {
-  const v = ui('ai_v', 'spoerg');
-  const body = v === 'mad' ? P.mad() : v === 'analyse' ? P.analyse() : v === 'aar' ? P.vinaar() : P.spoerg();
-  return subnav('ai_v', [['spoerg', 'Spørg kælderen'], ['mad', 'Mad og vin'], ['analyse', 'Analyse'], ['aar', 'Dit vinår']], 'spoerg') + body;
-};
 
 /* ---------- Spørg kælderen ---------- */
-P.askCatalog = function () {
-  const db = A.db;
-  const dims = ['country', 'region', 'subregion', 'appellation', 'producer', 'grape', 'color', 'cls', 'size'].concat(db.hasLoc ? ['location'] : []).concat(db.hasStore ? ['store'] : []);
-  const pool = A.all.concat(db.purchases.map(evItem), db.consumed.map(evItem));
-  const values = {}, labels = {};
-  P._askKeys = {};
-  dims.forEach(function (d) {
-    const m = new Set();
-    pool.forEach(function (i) { const k = K.DIMS[d].get(i); if (k && k !== K.UNKNOWN && !/^Ukendt/.test(k)) m.add(k); });
-    P._askKeys[d] = Array.from(m).sort();
-    labels[d] = K.DIMS[d].label;
-    values[d] = P._askKeys[d].map(function (k) { const n = K.dimName(d, k); return n !== k ? k + ' = ' + n : k; });
-  });
-  const ys = db.purchases.map(function (p) { return p.date.getFullYear(); });
-  return { dimensioner: labels, vaerdier: values, koebsaar: ys.length ? [Math.min.apply(null, ys), Math.max.apply(null, ys)] : null, harForbrug: db.hasConsumed, iAar: new Date().getFullYear() };
-};
-P.askApply = function (out) {
-  const f = K.blankFilters();
-  (out.filters || []).forEach(function (fl) {
-    const d = fl.dim; if (!K.DIMS[d] || !P._askKeys || !P._askKeys[d]) return;
-    const keys = new Set();
-    (fl.values || []).forEach(function (v) {
-      const vv = K.fold(String(v).split(' = ')[0].trim());
-      const hit = P._askKeys[d].find(function (k) { return K.fold(k) === vv || K.fold(K.dimName(d, k)) === vv; });
-      if (hit) keys.add(hit);
-    });
-    if (keys.size) f.dims[d] = { mode: fl.exclude ? 'out' : 'in', vals: keys };
-  });
-  if (out.vintageFrom || out.vintageTo) { f.vintage = [out.vintageFrom || 1900, out.vintageTo || 2100]; f.nv = false; }
-  if (out.priceFrom || out.priceTo) f.price = [out.priceFrom || 0, out.priceTo || 1e9];
-  return f;
-};
-P.askCompute = function (out, f) {
-  const basis = out.basis || 'beholdning';
-  const g = K.DIMS[out.groupBy] ? out.groupBy : '';
-  const meas = ['bottles', 'wines', 'value', 'avgPrice'].indexOf(out.measure) >= 0 ? out.measure : 'bottles';
-  const inY = function (x) { const y = x.date.getFullYear(); return (!out.yearFrom || y >= out.yearFrom) && (!out.yearTo || y <= out.yearTo); };
-  let items, src = null, ef = null;
-  if (basis === 'beholdning') items = K.apply(A.all, f);
-  else {
-    src = basis === 'koeb' ? A.db.purchases.filter(function (p) { return !isRest(p); }) : A.db.consumed.filter(function (c) { return c.drunk; });
-    ef = K.eventFilter(f);
-    items = src.filter(inY).filter(ef).map(evItem);
-  }
-  // år for år for udsnittet og for alle køb/forbrug, så udvikling og andele kan aflæses
-  let perYear = null;
-  if (src) {
-    const ys = Array.from(new Set(src.map(function (x) { return x.date.getFullYear(); }))).sort();
-    perYear = ys.map(function (y) {
-      const a = src.filter(function (x) { return x.date.getFullYear() === y; }); const m = a.filter(ef);
-      const q = function (l) { return l.reduce(function (s, x) { return s + x.qty; }, 0); };
-      const pr = m.filter(function (x) { return x.price > 0; }); const pq = q(pr);
-      return { aar: y, i_perioden: inY({ date: new Date(y, 6, 1) }), ufuldstaendigt: y === new Date().getFullYear(), flasker: q(m), alle_flasker: q(a), andel_pct: q(a) ? Math.round(1000 * q(m) / q(a)) / 10 : 0,
-        vaerdi_eur: Math.round(m.reduce(function (s, x) { return s + x.qty * (x.price || 0); }, 0)), gns_pris_eur: pq ? Math.round(10 * pr.reduce(function (s, x) { return s + x.qty * x.price; }, 0) / pq) / 10 : null };
-    });
-  }
-  return { basis: basis, g: g, meas: meas, items: items, perYear: perYear };
-};
-P.askFacts = function (q) {
-  const R = P.askCompute(q.out, q.f); const st = K.stats(R.items);
-  const fd = {}; Object.keys(q.f.dims).forEach(function (d) { fd[K.DIMS[d].label] = (q.f.dims[d].mode === 'out' ? 'undtagen ' : '') + Array.from(q.f.dims[d].vals).map(function (k) { return K.dimName(d, k); }).join(', '); });
-  const o = { forstaaet_som: { filtre: fd, aargang: q.out.vintageFrom || q.out.vintageTo ? [q.out.vintageFrom, q.out.vintageTo] : null, pris_eur: q.out.priceFrom || q.out.priceTo ? [q.out.priceFrom, q.out.priceTo] : null,
-      grundlag: { beholdning: 'flasker i kælderen nu', koeb: 'købte flasker (uden Restaurant)', forbrug: 'flasker drukket' }[R.basis], periode: q.out.yearFrom || q.out.yearTo ? [q.out.yearFrom || null, q.out.yearTo || null] : null },
-    dato: K.date(new Date()), resultat: { flasker: st.bottles, forskellige_vine: st.wines, vaerdi_eur: Math.round(st.value), gns_pris_eur: st.avg ? Math.round(st.avg * 10) / 10 : null } };
-  if (R.basis === 'beholdning') o.hele_kaelderen_flasker = K.sum(A.all);
-  // de konkrete vine, så modellen kan anbefale og fortolke (højst 80, flest flasker først)
-  const rows = Array.from(K.group(R.items, function (i) { return i.w.id; }).values()).sort(function (a, b) { return K.sum(b) - K.sum(a); });
-  o.vine = rows.slice(0, 80).map(function (l) { const w = l[0].w; const locs = Array.from(new Set(l.map(function (i) { return i.loc; }).filter(Boolean)));
-    return { id: w.id, vin: w.producerRaw + ' ' + w.label, aargang: w.nv ? 'NV' : w.vintage, type: w.cls, drue: w.varietal !== K.UNKNOWN ? w.varietal : w.master, region: w.regionDa + (w.appellation ? ', ' + w.appellation : ''), flasker: K.sum(l), pris_eur: w.price ? Math.round(w.price * 10) / 10 : null, lokation: locs.join(', ') || undefined }; });
-  if (rows.length > 80) o.vine_note = 'Viser 80 af ' + rows.length + ' vine.';
-  if (R.perYear) o.aar_for_aar = R.perYear;
-  if (R.g) o['fordelt_paa_' + K.DIMS[R.g].label.toLowerCase()] = K.rank(R.items, R.g).slice(0, 12).map(function (r) { return { navn: r.name, flasker: r.v, vaerdi_eur: Math.round(K.value(r.items)) }; });
-  return o;
-};
-P.askResult = function (q, idx) {
-  if (q.error) return '<div class="msg u">' + e(q.question) + '</div><div class="note bad">' + e(q.error) + '</div>';
-  const out = q.out; const f = q.f;
-  const R = P.askCompute(out, f);
-  const basis = R.basis, g = R.g, meas = R.meas, items = R.items;
-  const chips = [];
-  Object.keys(f.dims).forEach(function (d) { chips.push(K.DIMS[d].label + (f.dims[d].mode === 'out' ? ' undtagen' : '') + ': ' + Array.from(f.dims[d].vals).map(function (k) { return K.dimName(d, k); }).join(', ')); });
-  if (f.vintage) chips.push('Årgang ' + (out.vintageFrom || '') + '–' + (out.vintageTo || ''));
-  if (f.price) chips.push('Pris ' + (out.priceFrom || 0) + '–' + (out.priceTo ? out.priceTo : '') + ' €');
-  chips.push({ beholdning: 'I kælderen nu', koeb: 'Køb', forbrug: 'Drukket' }[basis] + (out.yearFrom || out.yearTo ? ' ' + (out.yearFrom || '') + '–' + (out.yearTo || '') : ''));
-  const st = K.stats(items);
-  const noData = basis === 'koeb' && !A.db.hasPurchases ? 'Købshistorikken er ikke indlæst.' : basis === 'forbrug' && !A.db.hasConsumed ? 'Forbrugsdata er ikke indlæst.' : '';
-  let h = '<div class="msg u">' + e(q.question) + '</div><section class="panel"><div class="ph"><h3>' + e(out.title || 'Svar') + '</h3>' +
-    (basis === 'beholdning' && items.length ? '<button class="btn sm" data-act="ask-apply" data-i="' + idx + '">Brug som filter</button>' : '') + '</div>' +
-    '<div class="chips" style="margin:0 0 12px">' + chips.map(function (c) { return '<span class="chip" style="padding-right:12px">' + e(c) + '</span>'; }).join('') + '</div>';
-  if (q.answer) h += '<div style="background:#1F2A37;color:var(--on-dark);border-radius:var(--r);padding:16px 18px;margin:0 0 14px;font-size:16px;line-height:1.5">' + e(q.answer.answer) +
-    ((q.answer.picks || []).filter(function (x) { return A.db.wines.has(String(x.id)); }).length ? '<div style="display:grid;gap:8px;margin-top:12px">' + q.answer.picks.filter(function (x) { return A.db.wines.has(String(x.id)); }).map(function (x) { const w = A.db.wines.get(String(x.id));
-      return '<button type="button" data-wine="' + e(w.id) + '" style="text-align:left;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:10px 12px;color:inherit;cursor:pointer"><b>' + e(w.producerRaw + ' ' + w.label) + ' ' + (w.nv ? 'NV' : w.vintage) + '</b><span style="display:block;font-size:14px;opacity:.85;margin-top:2px">' + e(x.why) + '</span></button>'; }).join('') + '</div>' : '') +
-    ((q.answer.highlights || []).length ? '<ul style="margin:10px 0 0;padding-left:18px;font-size:14px;opacity:.9">' + q.answer.highlights.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
-  else if (q.answering) h += '<div class="muted" style="margin:0 0 12px">Skriver svaret …</div>';
-  else if (q.answerError) h += '<div class="note" style="margin-bottom:12px">Tekstsvaret kunne ikke laves (' + e(q.answerError) + '). Tallene nedenfor er beregnet af dashboardet.</div>';
-  if (noData) h += '<div class="note warn">' + noData + '</div>';
-  else if (!items.length) h += '<div class="empty">Ingen flasker matcher.</div>';
-  else {
-    h += U.kpis([{ v: K.n0(st.bottles), l: basis === 'koeb' ? 'Købte flasker' : basis === 'forbrug' ? 'Drukket' : 'Flasker', reg: U.reg(items, out.title || 'Svar', 'producer') }, { v: K.n0(st.wines), l: 'Forskellige vine', reg: U.reg(items, out.title || 'Svar', 'producer') }, { v: K.money(st.value), l: basis === 'beholdning' ? 'Indkøbsværdi' : 'Værdi', reg: U.reg(items, out.title || 'Svar', 'value') }, { v: st.avg ? K.money(st.avg) : '–', l: 'Gns. pris', reg: U.reg(items, out.title || 'Svar', 'value') }]);
-    if (R.perYear && R.perYear.length > 1) h += '<div style="margin-top:16px"><div class="eyebrow" style="margin-bottom:6px">År for år' + (basis === 'koeb' ? ' (købte flasker)' : ' (flasker drukket)') + '</div>' +
-      U.columns(R.perYear.map(function (y) { return { label: "'" + String(y.aar).slice(2) + (y.ufuldstaendigt ? '*' : ''), v: y.flasker, tip: y.aar + ': ' + y.flasker + ' fl. · ' + y.andel_pct + ' % af alle' + (y.gns_pris_eur ? ' · gns. ' + K.money(y.gns_pris_eur) : ''), color: y.i_perioden ? 'var(--accent)' : 'var(--accent-2)' }; }), { h: 160, label: 'År for år' }) +
-      '<div class="faint" style="font-size:.78rem">Mørke søjler er den spurgte periode.' + (R.perYear.some(function (y) { return y.ufuldstaendigt; }) ? ' * = år til dato.' : '') + '</div></div>';
-    if (g) h += '<div style="margin-top:16px">' + U.bars(items, g, { measure: meas, top: 12 }) + '</div>';
-    h += '<details style="margin-top:14px"' + (g || (R.perYear && R.perYear.length > 1) ? '' : ' open') + '><summary class="link" style="cursor:pointer">Vis vinene (' + U.wineRows(items).length + ')</summary><div style="margin-top:8px">' + U.wineTable(items, { limit: 60 }) + '</div></details>';
-  }
-  if (out.note) h += '<div class="note" style="margin-top:12px">' + e(out.note) + '</div>';
-  return h + usageLine(q.usage) + '</section>';
-};
-P.spoerg = function () {
-  let h = head('Spørg kælderen', 'Stil et spørgsmål med dine egne ord. Sprogmodellen forstår spørgsmålet, men alle tal regnes ud af dashboardet på dine egne data.');
-  const gate = aiGate(); if (gate) return h + gate;
-  const log = A.askLog = A.askLog || [];
-  const ex = ['Hvor mange Jura-hvide under 40 € har jeg i Køleskabet?', 'Hvilke producenter har jeg købt mest af siden 2024?', 'Vis mine Barolo og Barbaresco fra før 2019', 'Hvilke druer har jeg drukket mest af i år?', 'Hvad har jeg bundet flest penge i fra Bourgogne?'];
-  h += '<div style="display:grid;gap:8px;margin-bottom:18px"><textarea id="ask-q" rows="2" placeholder="Fx »' + e(ex[0]) + '«"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn pri" data-act="ask-send"' + (A.askBusy ? ' disabled' : '') + '>' + (A.askBusy ? 'Tænker …' : 'Spørg') + '</button>' +
-    (log.length ? '<button class="link" data-act="ask-clear">Ryd</button>' : '') + '</div>' +
-    (log.length ? '' : '<div class="toolbar" style="gap:6px;margin-top:4px">' + ex.map(function (x) { return '<button type="button" class="chip" style="cursor:pointer;padding-right:12px" data-act="ask-ex" data-q="' + e(x) + '">' + e(x) + '</button>'; }).join('') + '</div>') + '</div>';
-  h += '<div class="chat">' + log.map(function (q, i) { return P.askResult(q, i); }).reverse().join('') + '</div>';
-  return h;
-};
-P.askSend = async function (q) {
-  q = String(q || '').trim(); if (!q || A.askBusy) return;
-  const ta = document.getElementById('ask-q'); if (ta) ta.value = ''; A.drafts['ask-q'] = '';
-  A.askBusy = true; A.render();
-  try {
-    const r = await A.aiTask('ask', q, P.askCatalog());
-    if (!r.ok) A.askLog.push({ question: q, error: r.error });
-    else {
-      const entry = { question: q, out: r.out, usage: r.usage, f: P.askApply(r.out), answering: true };
-      A.askLog.push(entry); A.render();
-      try {
-        const a = await A.aiTask('answer', q, P.askFacts(entry));
-        if (a.ok) entry.answer = a.out; else entry.answerError = a.error;
-      } catch (err2) { entry.answerError = String(err2.message || err2); }
-      entry.answering = false;
-    }
-  } catch (err) { A.askLog.push({ question: q, error: 'Kunne ikke kontakte AI-tjenesten: ' + (err.message || err) }); }
-  A.askBusy = false; A.render();
-};
 
 /* ---------- Analyse ---------- */
-P.trendData = function () {
-  const db = A.db; const ef = K.eventFilter(K.filters);
-  const pur = db.purchases.filter(ef).filter(function (p) { return !isRest(p); });
-  const con = db.consumed.filter(ef).filter(function (c) { return c.drunk; });
-  const nowY = new Date().getFullYear();
-  const share = function (list, dim, keys) {
-    const t = list.reduce(function (a, p) { return a + p.qty; }, 0) || 1; const o = {};
-    keys.forEach(function (k) { o[K.dimName(dim, k)] = r1(100 * list.filter(function (p) { return K.DIMS[dim].get(evItem(p)) === k; }).reduce(function (a, p) { return a + p.qty; }, 0) / t); });
-    return o;
-  };
-  const topKeys = function (dim, n) { return K.rank(pur.map(evItem), dim).slice(0, n).map(function (r) { return r.key; }); };
-  const kG = topKeys('grape', 8), kR = topKeys('region', 8), kC = topKeys('country', 6), kCol = topKeys('color', 4), kCls = topKeys('cls', 6);
-  const firstY = {}; pur.slice().sort(function (a, b) { return a.date - b.date; }).forEach(function (p) { if (firstY[p.w.producer] === undefined) firstY[p.w.producer] = p.date.getFullYear(); });
-  const years = Array.from(new Set(pur.map(function (p) { return p.date.getFullYear(); }))).sort();
-  const perYear = years.map(function (y) {
-    const l = pur.filter(function (p) { return p.date.getFullYear() === y; });
-    const q = l.reduce(function (a, p) { return a + p.qty; }, 0);
-    const priced = l.filter(function (p) { return p.price > 0; }); const pq = priced.reduce(function (a, p) { return a + p.qty; }, 0);
-    const prodQ = {}; l.forEach(function (p) { prodQ[p.w.producer] = (prodQ[p.w.producer] || 0) + p.qty; });
-    const top5 = Object.values(prodQ).sort(function (a, b) { return b - a; }).slice(0, 5).reduce(function (a, b) { return a + b; }, 0);
-    const storeQ = {}; l.forEach(function (p) { const s = p.store || 'ukendt'; storeQ[s] = (storeQ[s] || 0) + p.qty; });
-    const ages = []; l.forEach(function (p) { if (!p.w.nv) for (let i = 0; i < p.qty; i++) ages.push(y - p.w.vintage); });
-    const c = con.filter(function (x) { return x.date.getFullYear() === y; });
-    const cAges = []; c.forEach(function (x) { if (!x.w.nv) for (let i = 0; i < x.qty; i++) cAges.push(y - x.w.vintage); });
-    const avg = function (a) { return a.length ? r1(a.reduce(function (s, v) { return s + v; }, 0) / a.length) : null; };
-    return {
-      aar: y, ufuldstaendigt: y === nowY, koebte_flasker: q, koebslinjer: l.length, koebsvaerdi_eur: Math.round(l.reduce(function (a, p) { return a + p.qty * (p.price || 0); }, 0)),
-      gns_pris_eur: pq ? r1(priced.reduce(function (a, p) { return a + p.qty * p.price; }, 0) / pq) : null,
-      farver_pct: share(l, 'color', kCol), vintyper_pct: share(l, 'cls', kCls), druer_pct: share(l, 'grape', kG), regioner_pct: share(l, 'region', kR), lande_pct: share(l, 'country', kC),
-      forskellige_producenter: Object.keys(prodQ).length, top5_producenter_pct: q ? r1(100 * top5 / q) : null,
-      nye_producenter_pct: q ? r1(100 * l.filter(function (p) { return firstY[p.w.producer] === y; }).reduce(function (a, p) { return a + p.qty; }, 0) / q) : null,
-      gns_alder_ved_koeb_aar: avg(ages), nv_pct: q ? r1(100 * l.filter(function (p) { return p.w.nv; }).reduce(function (a, p) { return a + p.qty; }, 0) / q) : null,
-      enkeltflaske_koeb_pct: l.length ? r1(100 * l.filter(function (p) { return p.qty === 1; }).length / l.length) : null,
-      forhandlere: Object.keys(storeQ).length, top_forhandler_pct: q ? r1(100 * Math.max.apply(null, Object.values(storeQ)) / q) : null,
-      drukne_flasker: c.reduce(function (a, x) { return a + x.qty; }, 0), gns_alder_ved_drik_aar: avg(cAges)
-    };
-  });
-  const months = new Array(12).fill(0); pur.forEach(function (p) { months[p.date.getMonth()] += p.qty; });
-  const now = A.view; const tn = K.sum(now) || 1;
-  const nowShare = function (dim, n) { const o = {}; K.rank(now, dim).slice(0, n).forEach(function (r) { o[r.name] = r1(100 * r.v / tn); }); return o; };
-  const per = Array.from(K.group(now, function (i) { return i.w.id; }).values());
-  return {
-    note: 'Køb uden »Restaurant«. Procenter er andel af årets købte flasker. Aktive filtre: ' + (K.activeFilterCount() ? P.filterDesc() : 'ingen') + '.',
-    pr_aar: perYear, koeb_pr_maaned_alle_aar: months,
-    beholdning_nu: { flasker: K.sum(now), gns_pris_eur: r1(K.MEASURES.avgPrice.fn(now)), farver_pct: nowShare('color', 4), vintyper_pct: nowShare('cls', 6), regioner_pct: nowShare('region', 8), druer_pct: nowShare('grape', 8), enkeltflaske_vine_pct: per.length ? r1(100 * per.filter(function (x) { return K.sum(x) === 1; }).length / per.length) : null }
-  };
-};
 /* beregnede tendenser til Analyse; respekterer de globale filtre */
 P.anaCompute = function () {
   const db = A.db; const ef = K.eventFilter(K.filters);
@@ -1781,43 +1531,7 @@ P.analyse = function () {
     L([{ name: 'Genkøb', color: 'var(--accent)', ys: per.map(function (r) { return r.bought >= 5 ? r1(r.repeat) : null; }) }], { fmt: function (v) { return K.n0(v) + ' %'; }, label: 'Genkøb' }), 'Andel af årets købte flasker fra producenter, du havde købt før det år.'));
   h += '<div class="grid g2 section" style="margin-top:14px">' + cards.join('') + '</div>';
   if (R.hasCon) h += '<div class="section">' + P.seasonDial(R) + '</div>';
-  // AI-dybdeanalyse med temaer
-  const themes = [['samlet', 'Samlet'], ['kob', 'Køb og drukket'], ['pris', 'Pris og værdi'], ['prod', 'Producenter og forhandlere'], ['stil', 'Stil og druer'], ['fremtid', 'Kælderens fremtid']];
-  const th = ui('ana_t', 'samlet');
-  const gate = aiGate();
-  const sig = JSON.stringify([th, P.filterDesc(), A.db.purchases.length, A.db.consumed.length]);
-  const res = (A.insights || {})[sig];
-  h += '<div class="section"><h2 style="margin-bottom:6px">Dyk ned med AI</h2><p class="muted" style="margin:0 0 12px">Vælg et tema. Sprogmodellen får tallene ovenfor og flere til, og finder både det åbenlyse og det skjulte.</p>' +
-    '<div class="toolbar" style="gap:6px">' + themes.map(function (t) { return '<button type="button" class="fbtn' + (t[0] === th ? ' loc' : '') + '" data-seg="ana_t" data-val="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
-    '<div class="toolbar"><button class="btn pri" data-act="ins-run"' + (gate || A.insBusy ? ' disabled' : '') + '>' + (A.insBusy ? 'Analyserer …' : res && !res.error ? 'Analysér igen' : 'Analysér') + '</button></div>';
-  if (gate) return h + gate + '</div>';
-  if (!res) return h + '</div>';
-  if (res.error) return h + '<div class="note bad">' + e(res.error) + '</div></div>';
-  const o = res.out;
-  const icard = function (x) { return '<div class="pickc"><b style="font-size:16px">' + e(x.title) + '</b><span>' + e(x.text) + '</span>' + (x.evidence ? '<span class="faint" style="font-size:13px">' + e(x.evidence) + '</span>' : '') + '</div>'; };
-  h += '<section class="panel" style="background:#1F2A37;border-color:#1F2A37;color:var(--on-dark)"><div class="eyebrow" style="color:var(--accent-2)">Kort fortalt</div><p style="margin:8px 0 0;font-size:18px;line-height:1.45">' + e(o.summary) + '</p></section>';
-  h += '<div class="grid g2 section" style="margin-top:14px"><div><h3 style="margin-bottom:10px">Det åbenlyse</h3><div class="grid" style="gap:10px">' + (o.obvious || []).map(icard).join('') + '</div></div>' +
-    '<div><h3 style="margin-bottom:10px">Det skjulte</h3><div class="grid" style="gap:10px">' + (o.hidden || []).map(icard).join('') + '</div></div></div>';
-  if ((o.questions || []).length) h += '<div class="section">' + panel('Til eftertanke', '<ul style="margin:0;padding-left:20px;display:grid;gap:6px">' + o.questions.map(function (q) { return '<li>' + e(q) + '</li>'; }).join('') + '</ul>') + '</div>';
-  return h + '<div class="faint" style="font-size:.78rem;margin-top:10px">AI-fortolkning af dine tal.</div>' + usageLine(res.usage) + '</div>';
-};
-P.insRun = async function () {
-  if (A.insBusy) return;
-  const th = ui('ana_t', 'samlet');
-  const sig = JSON.stringify([th, P.filterDesc(), A.db.purchases.length, A.db.consumed.length]);
-  const focus = { samlet: 'Giv et samlet billede af udviklingen.', kob: 'Fokusér på forholdet mellem det, der købes, og det, der drikkes: tempo, stil, alder, pris og tid i kælderen.', pris: 'Fokusér på priser og værdi: prisudvikling, hvad der købes dyrt og billigt, og om de dyre flasker bliver drukket eller gemt.', prod: 'Fokusér på producenter og forhandlere: loyalitet, nye opdagelser, koncentration og spredning.', stil: 'Fokusér på stil, farver, druer og regioner: hvad er på vej ind, hvad er på vej ud.', fremtid: 'Fokusér på kælderens fremtid: hvor længe rækker den, vokser den, hvilke dele vil tømmes eller hobe sig op, hvis tendenserne fortsætter. Beskriv, giv ikke købsråd.' }[th];
-  const R = P.anaCompute();
-  const payload = Object.assign(P.trendData(), {
-    tema: focus,
-    pr_aar_koeb_vs_drukket: R.per.map(function (r) { return { aar: r.y, ufuldstaendigt: r.part, koebt: r.bought, drukket: r.drunk, gns_pris_koebt: r.priceB && Math.round(r.priceB), gns_pris_drukket: r.priceD && Math.round(r.priceD), alder_ved_koeb: r.ageB && Math.round(r.ageB * 10) / 10, alder_ved_drik: r.ageD && Math.round(r.ageD * 10) / 10, hvid_pct_koeb: r.whiteB && Math.round(r.whiteB), hvid_pct_drukket: r.whiteD && Math.round(r.whiteD), genkoeb_pct: r.repeat && Math.round(r.repeat), median_aar_i_kaelderen: r.heldMed && Math.round(r.heldMed * 10) / 10 }; }),
-    drukket_pr_ugedag_man_til_son: R.wd, koeb_pr_maaned: R.mB, drukket_pr_maaned: R.mD,
-    beholdning_flasker: R.stock, forbrug_pr_aar_snit3: Math.round(R.rate)
-  });
-  A.insBusy = true; A.render();
-  A.insights = A.insights || {};
-  try { const r = await A.aiTask('insight', 'Tema: ' + focus, payload); A.insights[sig] = r.ok ? { out: r.out, usage: r.usage } : { error: r.error }; }
-  catch (err) { A.insights[sig] = { error: 'Kunne ikke kontakte AI-tjenesten: ' + (err.message || err) }; }
-  A.insBusy = false; A.render();
+  return h;
 };
 
 /* ---------- Dit vinår ---------- */
@@ -1872,17 +1586,7 @@ P.vinaar = function () {
   };
   h += '<div class="toolbar" style="flex-wrap:nowrap">' + U.yearSlider('yr_y', years.slice().reverse(), y, { play: false, frames: true, rerender: true }) + '</div>';
   h += '<div data-frames-of="yr_y">' + years.map(function (yy) { return '<div data-frame="' + yy + '"' + (yy === y ? '' : ' hidden') + '>' + block(yy) + '</div>'; }).join('') + '</div>';
-  const gate = aiGate();
-  const res = A.ui['yr_res_' + y];
-  h += '<div class="toolbar" style="margin-top:16px"><button class="btn pri" data-act="yr-run" data-y="' + y + '"' + (gate || A.yrBusy ? ' disabled' : '') + '>' + (A.yrBusy ? 'Skriver …' : res && !res.error ? 'Skriv igen' : 'Fortæl mit vinår') + '</button></div>';
-  if (gate) return h + gate;
-  if (!res) return h + '<div class="empty">Tryk »Fortæl mit vinår«, så skriver sprogmodellen historien ud fra tallene.</div>';
-  if (res.error) return h + '<div class="note bad">' + e(res.error) + '</div>';
-  const o = res.out;
-  h += '<section class="panel" style="background:#1F2A37;border-color:#1F2A37;color:var(--on-dark);padding:28px 24px"><div class="eyebrow" style="color:var(--accent-2)">Vinåret ' + y + '</div><h1 style="color:var(--on-dark);margin:10px 0 12px;font-size:clamp(30px,6vw,44px)">' + e(o.headline) + '</h1><p style="margin:0;font-size:17px;line-height:1.5">' + e(o.intro) + '</p></section>';
-  h += '<div class="grid g2 section" style="margin-top:14px">' + (o.chapters || []).map(function (c) { return panel(e(c.title), '<p style="margin:0;line-height:1.55">' + e(c.text) + '</p>'); }).join('') + '</div>';
-  if ((o.facts || []).length) h += '<div class="facts section">' + o.facts.map(function (f) { return '<div class="fact" style="cursor:default"><span style="font-size:15px;color:var(--ink)">' + e(f) + '</span></div>'; }).join('') + '</div>';
-  return h + usageLine(res.usage);
+  return h;
 };
 P.yearCharts = function (y) {
   const ef = K.eventFilter(K.filters);
@@ -1910,11 +1614,4 @@ P.yearCharts = function (y) {
     out.push(panel('Det drak du mest af', '<div style="display:grid;gap:6px">' + topW.map(function (l) { const w = l[0].w; return '<button type="button" class="link" style="text-align:left" data-wine="' + e(w.id) + '"><b>' + e(w.producerRaw) + '</b> ' + e(w.label) + ' ' + (w.nv ? 'NV' : w.vintage) + ' <span class="faint">· ' + K.sum(l) + ' fl.</span></button>'; }).join('') + '</div>'));
   }
   return '<div class="grid g2 section" style="margin-top:16px">' + out.join('') + '</div>';
-};
-P.yrRun = async function (y) {
-  if (A.yrBusy) return;
-  A.yrBusy = true; A.render();
-  try { const r = await A.aiTask('year', '', P.yearStats(y)); A.ui['yr_res_' + y] = r.ok ? { out: r.out, usage: r.usage } : { error: r.error }; }
-  catch (err) { A.ui['yr_res_' + y] = { error: 'Kunne ikke kontakte AI-tjenesten: ' + (err.message || err) }; }
-  A.yrBusy = false; A.render();
 };
