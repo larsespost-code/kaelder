@@ -434,12 +434,20 @@ A.post = async function (body, timeoutMs) {
 };
 
 /* AI: instruktioner og svarformater ligger i js/ai.js; Apps Scriptet tilføjer kun nøglen og sender videre. */
-A.llm = function (task, messages) {
+A.llm = async function (task, messages) {
   const t = AIT[task];
-  return A.post({ action: 'llm', system: t.system, schema: t.schema, shape: t.shape, messages: messages, model: K.settings().aiModel || t.model || '' }).then(function (r) {
-    if (r && !r.ok && /Ukendt handling/i.test(r.error || '')) r.error = 'Dit Apps Script kører stadig den gamle version. Indsæt den nye kode, og vælg Implementer › Administrer implementeringer › blyanten › Version: Ny version › Implementer.';
-    return r;
-  });
+  // opgaven kan selv bestemme modellen (fx den hurtige til at forstå spørgsmål); ellers bruges den valgte
+  const chosen = t.model || K.settings().aiModel || '';
+  const call = function (model, ms) { return A.post({ action: 'llm', system: t.system, schema: t.schema, shape: t.shape, messages: messages, model: model }, ms); };
+  let r = await call(chosen, chosen ? 75000 : 170000);
+  // svarer en valgt, tungere model ikke i tide, prøves standardmodellen (Flash-Lite), så man ikke står uden svar
+  if (chosen && r && !r.ok && /Intet svar efter/.test(r.error || '')) {
+    const r2 = await call('', 120000);
+    if (r2 && r2.ok) { r2.usage = Object.assign({}, r2.usage, { slow: chosen }); return r2; }
+    r = r2 || r;
+  }
+  if (r && !r.ok && /Ukendt handling/i.test(r.error || '')) r.error = 'Dit Apps Script kører stadig den gamle version. Indsæt den nye kode, og vælg Implementer › Administrer implementeringer › blyanten › Version: Ny version › Implementer.';
+  return r;
 };
 A.aiTask = function (task, question, payload) {
   return A.llm(task, [{ role: 'user', content: (question ? 'Spørgsmål: ' + String(question).slice(0, 1000) + '\n\n' : '') + 'Data (JSON):\n' + JSON.stringify(payload || {}) }]);

@@ -3,6 +3,7 @@
 
 const AIT = window.AIT = {
   ask: {
+    model: 'gemini-flash-lite-latest',
     system: 'Du oversætter et spørgsmål på dansk om en privat vinkælder til en struktureret forespørgsel. ' +
       'Brug KUN dimensioner og værdier fra kataloget, og skriv værdierne præcis som i kataloget (brug nøglen, ikke visningsnavnet). ' +
       'basis er "beholdning" for spørgsmål om hvad der står i kælderen nu, "koeb" for køb og "forbrug" for drukne flasker. ' +
