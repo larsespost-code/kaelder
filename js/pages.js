@@ -652,7 +652,7 @@ P.udvMain = function () {
   const db = A.db;
   let h = head('Udvikling', 'Hvordan samlingen har ændret sig år for år. Vælg hvad der skal fordeles på, og om du vil se beholdningen eller årets køb.');
   let dim = ui('ud_d', 'color');
-  const inclR = ui('ud_r', 'nej') === 'ja';
+  const inclR = false; // vine drukket på restaurant (forhandler »Restaurant«) tælles aldrig som køb
   const isR = function (p) { return /^restaurant$/i.test(p.store || ''); };
   const ef = K.eventFilter(K.filters);
   // »Restaurant«-køb er typisk vine drukket ude; de påvirker kun visningen af årets køb, ikke beholdningen.
@@ -732,7 +732,7 @@ P.udvMain = function () {
   h += '<div class="toolbar">' + U.seg('ud_p', persp, pv) + '</div><div class="toolbar">' +
     '</div><div class="eyebrow" style="margin:4px 0 6px">Fordel på</div>' + U.chips('ud_d', [['total', 'I alt'], ['color', 'Farve'], ['cls', 'Vintype'], ['grape', 'Drue'], ['country', 'Land'], ['region', 'Region'], ['producer', 'Producent']].concat(db.hasStore ? [['store', 'Forhandler']] : []), dim) + '<div class="toolbar">' +
     (dim === 'total' ? '' : U.numSlider('ud_n', 1, 15, n, 'Vis top')) +
-    (pv === 'buy' && purAll.some(isR) ? '<label class="inl">' + U.select('ud_r', [['nej', 'Uden »Restaurant«'], ['ja', 'Med »Restaurant«']], inclR ? 'ja' : 'nej') + '</label>' : '') + '</div>';
+ '</div>';
   if (autoNote) h += '<div class="note" style="margin:0 0 14px">' + e(autoNote) + '</div>';
   // 1: antal – én samlet graf, eller én lille graf pr. kategori med hver sin skala
   const series = shown.map(function (k, i) { return { name: nm(k), color: color(k, i), ys: years.map(function (y) { return val(y, k); }) }; });
