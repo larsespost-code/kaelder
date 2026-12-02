@@ -33,7 +33,7 @@ P.overblik = function () {
   if (!it.length) return head('Overblik') + notice() + noData();
   const s = K.stats(it), all = K.stats(A.all);
   const m = ui('ov_m', 'bottles');
-  let h = head('Overblik', filterNote(), '<button class="btn" data-nav="vinkort">Vinkort</button><button class="btn" data-nav="mad">Mad og vin</button>') + notice();
+  let h = head('Overblik', filterNote(), '<button class="btn" data-nav="vinkort">Vinkort</button>') + notice();
   h += U.kpis([
     { v: K.n0(s.bottles), l: 'Flasker', s: K.n1(s.bottles / (s.wines || 1)) + ' pr. vin', reg: U.reg(it, 'Alle flasker', 'producer') },
     { v: K.n0(s.wines), l: 'Unikke vine', s: K.n0(s.cuvees) + ' cuvéer på tværs af årgange', reg: U.reg(it, 'Alle vine', 'producer'), tip: 'En vin er én vin i én årgang. Cuvéer samler samme vin på tværs af årgange.' }
@@ -1175,57 +1175,6 @@ P.wineList = function (items, opts) {
 
 /* ================================================================ MAD OG VIN */
 
-/* ---------------------------------------------------------------- Mad og vin: vælg retten, se hvilke af dine flasker der passer */
-P.mad = function () {
-  let h = head('Mad og vin', 'Beskriv retten med et par tryk, så viser listen de flasker i din kælder, der passer bedst, og hvorfor. Smagsprofilerne er skøn ud fra vintype, drue, region og navn.');
-  const main = ui('md_main', ''), prep = ui('md_prep', ''), fl = ui('md_fl', []);
-  const preset = PAIR.PRESETS.find(function (x) { return x[1] === main && x[2] === prep && x[3].length === fl.length && x[3].every(function (f) { return fl.indexOf(f) >= 0; }); });
-  const chip = function (act, val, label, on) { return '<button type="button" class="fbtn' + (on ? ' loc' : '') + '" data-act="' + act + '" data-v="' + e(val) + '" aria-pressed="' + !!on + '">' + e(label) + '</button>'; };
-  h += '<div class="eyebrow" style="margin-bottom:6px">Hurtigvalg</div><div class="chiprow">' + PAIR.PRESETS.map(function (x) { return chip('md-preset', x[0], x[0], preset === x); }).join('') + '</div>';
-  h += '<div class="eyebrow" style="margin:6px 0 6px">Hovedingrediens</div><div class="chiprow">' + PAIR.MAINS.map(function (x) { return chip('md-main', x[0], x[1], main === x[0]); }).join('') + '</div>';
-  h += '<div class="eyebrow" style="margin:6px 0 6px">Tilberedning</div><div class="chiprow">' + PAIR.PREP.map(function (x) { return chip('md-prep', x[0], x[1], prep === x[0]); }).join('') + '</div>';
-  h += '<div class="eyebrow" style="margin:6px 0 6px">Smag og sauce <span class="faint" style="text-transform:none;letter-spacing:0;font-weight:400">vælg gerne flere</span></div><div class="toolbar" style="gap:6px">' + PAIR.FLAVORS.map(function (x) { return chip('md-fl', x[0], x[1], fl.indexOf(x[0]) >= 0); }).join('') + '</div>';
-  if (!main) return h + '<div class="empty" style="margin-top:14px">Vælg et hurtigvalg eller en hovedingrediens.</div>';
-  // finjustering: værdierne starter ud fra valgene og kan skubbes med sliderne
-  const d = P.madDish();
-  const sl = [['W', 'Tyngde', 'let', 'kraftig'], ['F', 'Fedme', 'mager', 'fed'], ['Ac', 'Syre', 'mild', 'syrlig'], ['H', 'Chili', 'ingen', 'stærk'], ['S', 'Sødme', 'ingen', 'sød']];
-  h += '<details class="mdfine"' + (ui('md_open', '') ? ' open' : '') + '><summary data-act="md-open">Finjustér retten</summary><div class="mdsl">' + sl.map(function (x) {
-    return '<label class="mdrow"><span>' + x[1] + '</span><span class="faint mdl">' + x[2] + '</span><input type="range" min="0" max="5" step="0.5" value="' + d[x[0]] + '" data-md="' + x[0] + '"><span class="faint mdl">' + x[3] + '</span></label>';
-  }).join('') + (Object.keys(ui('md_ov', {})).length ? '<button class="link" data-act="md-unov" style="margin-top:4px">Nulstil finjustering</button>' : '') + '</div></details>';
-  h += '<div style="margin-top:14px">' + P.locChips('Hvor skal vinen komme fra?') + '</div>';
-  h += '<div class="eyebrow" style="margin:0 0 6px">Maks pris pr. flaske</div>' + U.chips('mad_b', [['', 'Ingen grænse'], ['20', '20 €'], ['30', '30 €'], ['40', '40 €'], ['60', '60 €'], ['100', '100 €']], ui('mad_b', ''));
-  h += '<div id="md-res">' + P.madResults() + '</div>';
-  return h;
-};
-P.madDish = function () {
-  const d = PAIR.dish(ui('md_main', ''), ui('md_prep', ''), ui('md_fl', []));
-  const ov = ui('md_ov', {}); Object.keys(ov).forEach(function (k) { d[k] = ov[k]; });
-  return d;
-};
-P.madResults = function () {
-  const d = P.madDish();
-  const bud = +(ui('mad_b', '') || 0);
-  const byW = new Map();
-  A.view.forEach(function (i) { const w = i.w; if (bud && !(w.price > 0 && w.price <= bud)) return; if (!byW.has(w.id)) byW.set(w.id, { w: w, qty: 0, locs: {} }); const o = byW.get(w.id); o.qty += i.qty; if (i.loc) o.locs[i.loc] = (o.locs[i.loc] || 0) + i.qty; });
-  const list = Array.from(byW.values()).map(function (o) { o.r = PAIR.score(o.w, d); return o; }).sort(function (a, b) { return b.r.s - a.r.s || (a.w.price || 999) - (b.w.price || 999); });
-  const n = +ui('md_n', 8);
-  let h = '<div class="note" style="margin:14px 0 12px"><b>Vi leder efter:</b> ' + e(PAIR.target(d).join(' · ')) + '.</div>';
-  if (!list.length) return h + '<div class="empty">Ingen flasker i udsnittet' + (bud ? ' med kendt pris under ' + bud + ' €' : '') + '. Vælg flere lokationer eller hæv prisgrænsen.</div>';
-  h += '<div class="grid" style="gap:10px">' + list.slice(0, n).map(function (o) {
-    const w = o.w, r = o.r, lab = PAIR.label(r.s);
-    const locs = Object.keys(o.locs).sort(function (a, b) { return o.locs[b] - o.locs[a]; }).join(', ');
-    return '<div class="pickc mdc"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><button class="link" style="text-align:left;font-weight:700" data-wine="' + e(w.id) + '">' + e(w.producerRaw + ' ' + w.label + ' ' + (w.nv ? 'NV' : w.vintage)) + '</button>' +
-      '<span class="mdscore s' + (r.s >= 86 ? 4 : r.s >= 74 ? 3 : r.s >= 60 ? 2 : 1) + '">' + lab + '</span></div>' +
-      '<span class="faint" style="font-size:.84rem">' + e([w.cls, w.master !== K.UNKNOWN ? w.master : '', w.regionDa].filter(Boolean).join(' · ')) + ' · ' + o.qty + ' fl.' + (locs ? ' · ' + e(locs) : '') + (w.price ? ' · ' + K.money(w.price) : '') + '</span>' +
-      (r.why.length ? '<div class="mdwhy">' + r.why.map(function (x) { return '<span>✓ ' + e(x) + '</span>'; }).join('') + '</div>' : '') +
-      (r.warn.length ? '<div class="mdwhy warn">' + r.warn.map(function (x) { return '<span>! ' + e(x) + '</span>'; }).join('') + '</div>' : '') + '</div>';
-  }).join('') + '</div>';
-  if (list.length > n) h += '<div style="margin-top:10px"><button class="link" data-seg="md_n" data-val="' + (n + 8) + '">Vis flere (' + (list.length - n) + ' mere)</button></div>';
-  // de klassiske faldgruber blandt vintyperne i udsnittet
-  const bad = list.slice().reverse().filter(function (o) { return o.r.warn.length; }).slice(0, 3);
-  if (bad.length) h += '<div class="faint" style="font-size:.84rem;margin-top:14px"><b>Undgå fx:</b> ' + bad.map(function (o) { return e(o.w.producerRaw + ' ' + o.w.label) + ' (' + e(o.r.warn[0].toLowerCase()) + ')'; }).join(' · ') + '</div>';
-  return h;
-};
 
 /* ================================================================ DATA & SYNK */
 
@@ -1362,12 +1311,6 @@ P.act = function (act, t, ev) {
       const o = { app: 'min-kaelder', time: new Date().toISOString(), tables: K.store.get('tables', null), history: K.store.get('history', []), catalog: K.store.get('catalog', {}), aliases: K.store.get('aliases', null), log: K.store.get('log', []), settings: Object.assign({}, K.settings(), { syncKey: '' }) };
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = 'min-kaelder-backup-' + o.time.slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove(); break;
     }
-    case 'md-preset': { const x = PAIR.PRESETS.find(function (p) { return p[0] === t.dataset.v; }); if (x) { A.ui.md_main = x[1]; A.ui.md_prep = x[2]; A.ui.md_fl = x[3].slice(); A.ui.md_ov = {}; A.ui.md_n = 8; A.render(); } } break;
-    case 'md-main': A.ui.md_main = A.ui.md_main === t.dataset.v ? '' : t.dataset.v; A.ui.md_ov = {}; A.ui.md_n = 8; A.render(); break;
-    case 'md-prep': A.ui.md_prep = A.ui.md_prep === t.dataset.v ? '' : t.dataset.v; A.ui.md_ov = {}; A.render(); break;
-    case 'md-fl': { const f = (A.ui.md_fl || []).slice(); const i = f.indexOf(t.dataset.v); if (i >= 0) f.splice(i, 1); else f.push(t.dataset.v); A.ui.md_fl = f; A.ui.md_ov = {}; A.render(); } break;
-    case 'md-unov': A.ui.md_ov = {}; A.render(); break;
-    case 'md-open': setTimeout(function () { const dd = document.querySelector('.mdfine'); A.ui.md_open = dd && dd.open ? '1' : ''; }, 0); break;
     case 'lab-recipe': A.ui.b_r = t.dataset.r; A.ui.b_c = t.dataset.c; A.ui.b_m = t.dataset.m; A.ui.b_v = t.dataset.v; A.ui.b_p = t.dataset.p; A.render(); { const el = document.getElementById('lab-builder'); if (el) el.scrollIntoView({ block: 'start' }); } break;
     case 'pr-tog': { const key = 'pr_sel_' + t.dataset.dim; const cur = (A.ui[key] || []).slice(); const k = t.dataset.k; const i = cur.indexOf(k); if (i >= 0) cur.splice(i, 1); else cur.push(k); A.ui[key] = cur; A.render(); } break;
   }

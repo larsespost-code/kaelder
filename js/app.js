@@ -5,7 +5,7 @@ const A = window.A = { db: null, all: [], view: [], route: { page: 'overblik' },
 const $ = function (id) { return document.getElementById(id); };
 
 const PAGES = [
-  ['overblik', 'Overblik'], ['samling', 'Samling'], ['udforsk', 'Udforsk'], ['udvikling', 'Udvikling & indsigt'], ['mad', 'Mad og vin'], '-', ['lab', 'Cellar Lab']
+  ['overblik', 'Overblik'], ['samling', 'Samling'], ['udforsk', 'Udforsk'], ['udvikling', 'Udvikling & indsigt'], '-', ['lab', 'Cellar Lab']
 ];
 /* Undersider samlet under én fane: side → [fane, ui-nøgle] */
 const SUB = { geografi: ['udforsk', 'uf'], druer: ['udforsk', 'uf'], producenter: ['udforsk', 'uf'], forhandlere: ['udforsk', 'uf'], vaerdi: ['udvikling', 'udv'], analyse: ['udvikling', 'udv'], aar: ['udvikling', 'udv'] };
@@ -164,7 +164,7 @@ A.render = function () {
   U.resetReg();
   const v = $('view');
   const fn = P[A.route.page] || P.overblik;
-  // bevar tekst, man er i gang med at skrive (fx en ret i Mad og vin), når siden tegnes om
+  // bevar tekst, man er i gang med at skrive (fx en søgning), når siden tegnes om
   v.querySelectorAll('textarea[id],input[type=search][id]').forEach(function (el) { A.drafts[el.id] = el.value; });
   // knaprækker, der kan rulles sidelæns, beholder deres position, når siden tegnes om
   const samePage = A._lastPage === A.route.page;
@@ -598,7 +598,7 @@ document.addEventListener('change', function (e) { const t = e.target; if (t.dat
 
 /* ---------------------------------------------------------------- swipe mellem fanerne (som i Blindervenner-dashboardet) */
 (function () {
-  const NO = '.chart,.hml,input,select,textarea,.seg,.toolbar,.chips,.drawer,#pop,.ysl,.dial,.chiprow,.nsl,.mdsl';
+  const NO = '.chart,.hml,input,select,textarea,.seg,.toolbar,.chips,.drawer,#pop,.ysl,.dial,.chiprow,.nsl';
   // tabeller og lister blokerer kun swipe, hvis de faktisk kan rulle sidelæns
   P.swipeBlocked = function (t) {
     if (t.closest(NO)) return true;
@@ -737,10 +737,3 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
 setTimeout(A.checkUpdate, 1500);
 
 
-/* Mad og vin: finjusterings-sliderne opdaterer listen løbende */
-document.addEventListener('input', function (e) {
-  const t = e.target; if (!(t.dataset && t.dataset.md)) return;
-  const ov = Object.assign({}, A.ui.md_ov || {}); ov[t.dataset.md] = +t.value; A.ui.md_ov = ov;
-  const box = document.getElementById('md-res'); if (box) box.innerHTML = P.madResults();
-});
-document.addEventListener('change', function (e) { const t = e.target; if (t.dataset && t.dataset.md) A.render(); });

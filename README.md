@@ -14,7 +14,6 @@ Et privat dashboard over vinsamlingen, bygget på dine data fra CellarTracker. D
 | Udvikling & værdi | Andele og antal over årene (farve, vintype, druer m.m.), lagkage for et valgt år, gennemsnitspris pr. købt flaske, priser og værdi i € eller kr. |
 | Cellar Lab | Fri analysebygger, bredde/dybde, vertikaler, horisontaler, årgangsunivers, diversitet, sjældne kombinationer |
 | Vinkort | Overskueligt vinkort (land › region › producent › vin) med antal; udskriv eller gem som PDF |
-| Mad og vin | Find de flasker i kælderen, der passer til en ret, med slidere og hurtigvalg (uden AI) |
 | Data & synk (tandhjulet) | Status, import, importlog, producentgrupper, weekendlokationer, valuta, sikkerhedskopi, kontroltal |
 
 Globale filtre (lokation, land, region, producent, drue, farve, vintype, årgang, pris, størrelse, forhandler m.fl.) gælder på alle sider. Flere valg inden for samme filter er »eller«, på tværs er »og«, og hvert filter kan vendes til »udelad valgte«.
@@ -64,14 +63,6 @@ I CellarTracker: **My Cellar › Wines › Export › CSV** (desktop-browser). V
 ## Historik
 
 Ved hver import eller synkronisering, hvor beholdningen har ændret sig, gemmes en dateret observation. Dermed bygges udviklingen op fra første import. Forskellen mellem to observationer er en nettoændring (køber du tre og drikker to, ses +1), så den præsenteres aldrig som køb eller forbrug. Rigtige købs- og forbrugstrends kommer fra CellarTrackers `Purchase`- og `Consumed`-tabeller.
-
-## Mad og vin
-
-Beskriv retten med hurtigvalg (fx Ceviche, Oksesteg, Indisk karry) eller ved at vælge hovedingrediens, tilberedning og smag, og finjustér tyngde, fedme, syre, chili og sødme med slidere. Listen viser med det samme de flasker i de valgte lokationer, der passer bedst, med en kort begrundelse.
-
-Der bruges ingen sprogmodel. Hver vin får en skønnet smagsprofil (fylde, syre, tannin, sødme, aromatik, fad/oxidation, bobler) ud fra vintype, drue, region og navn, og vinene scores efter klassiske parringsprincipper (syre mod fedme og syre, tannin mod protein og fedt, ingen tannin mod chili og fisk, sødme mod chili og dessert, bobler mod salt og fedme) og klassiske kombinationer. Profilerne er skøn over stilen, ikke beskrivelser af den enkelte flaske. Reglerne ligger i `js/pairing.js`.
-
-Apps Scriptet har stadig et generisk AI-mellemled (`action: 'llm'`), men dashboardet bruger det ikke længere.
 
 ## Teknik
 
