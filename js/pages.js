@@ -1206,7 +1206,7 @@ P.mad = function () {
 /* valg af Gemini-model med test, så man kan prøve en skarpere model uden at røre Apps Scriptet */
 P.MODELS = [
   ['', 'Flash-Lite', 'Standard. Svarer på et sekund og har den største gratis kvote (ca. 500 om dagen).'],
-  ['gemini-3.8-flash', 'Gemini 3.8 Flash', 'Skarpere til madparring og analyse (Googles anbefalede Flash i nov. 2026). Mindre gratis kvote; bliver den brugt op, skifter scriptet til en reservemodel.'],
+  ['gemini-3.8-flash', 'Gemini 3.8 Flash', 'Skarpere, men meget langsom fra Apps Script: et rigtigt spørgsmål tog 4–5 minutter i december 2026. Svarer den ikke på 75 sekunder, bruges Flash-Lite i stedet.'],
   ['gemini-flash-latest', 'Nyeste Flash (alias)', 'Peger på Googles nyeste Flash. Hang uden svar fra Apps Script i november 2026; test før brug.']
 ];
 P.modelPanel = function () {
