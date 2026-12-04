@@ -46,8 +46,12 @@ P.overblik = function () {
   h += '<div class="section">' + panel('Årgange', U.vintages(it), { def: 'Antal flasker pr. årgang. NV står for sig. Årgang er ikke købsår og siger intet om modenhed.' }) + '</div>';
   h += '<div class="section"><h2>Observationer</h2>' + P.facts(it) + '</div>';
   if (A.db.hasConsumed) {
-    const dl = P.drunkList().slice(0, 6);
-    if (dl.length) h += '<div class="section">' + panel('Senest drukket', '<div style="display:grid;gap:6px">' + dl.map(function (c) { const w = c.w; return '<button type="button" class="link" style="text-align:left;display:flex;justify-content:space-between;gap:10px" data-wine="' + e(w.id) + '"><span><b>' + e(w.producerRaw) + '</b> ' + e(w.label) + ' ' + (w.nv ? 'NV' : w.vintage) + '</span><span class="faint num" style="white-space:nowrap">' + K.date(c.date) + '</span></button>'; }).join('') + '</div><div style="margin-top:10px"><button class="link" data-act="go-drukket">Se alle drukne vine ›</button></div>') + '</div>';
+    const dl = P.drunkList().slice(0, 10);
+    if (dl.length) h += '<div class="section">' + panel('Senest drukket', '<div class="tw"><table class="dv sl"><tbody>' + dl.map(function (c) { const w = c.w;
+      return '<tr class="click" data-wine="' + e(w.id) + '"><td><b>' + e(w.producerRaw) + '</b> ' + e(w.label) + ' ' + (w.nv ? 'NV' : w.vintage) +
+        '<div class="faint" style="font-size:.8rem">' + e([w.regionDa, w.master !== K.UNKNOWN ? w.master : '', w.cls].filter(Boolean).join(' · ')) + '</div></td>' +
+        '<td class="r num faint" style="white-space:nowrap;vertical-align:top">' + (c.date.getFullYear() === new Date().getFullYear() ? K.date(c.date).replace(/ \d{4}$/, '') : K.date(c.date)) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<div style="margin-top:10px"><button class="link" data-act="go-drukket">Se alle drukne vine ›</button></div>') + '</div>';
   }
   return h;
 };
