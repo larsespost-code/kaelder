@@ -120,7 +120,7 @@ P.locChips = function (title) {
     '<div class="faint" style="font-size:.8rem;margin:-2px 0 10px">' + (cur.size > 1 ? K.n0(K.sum(A.view)) + ' fl. på ' + cur.size + ' lokationer valgt. ' : '') + 'Tryk på flere lokationer for at lægge dem sammen.</div>';
 };
 P.samling = function () {
-  const opts = [['kaelder', 'Kælderen']].concat(A.db.bottleLevel ? [['glemte', 'Glemte']] : [], A.db.hasConsumed ? [['drukket', 'Drukket'], ['oftest', 'Oftest']] : []);
+  const opts = [['kaelder', 'Kælderen']].concat(A.db.bottleLevel ? [['glemte', 'Støvsamlere']] : [], A.db.hasConsumed ? [['drukket', 'Drukket'], ['oftest', 'Oftest']] : []);
   let sm = ui('sm', 'kaelder'); if (!opts.some(function (o) { return o[0] === sm; })) sm = 'kaelder';
   const nav = opts.length > 1 ? subnav('sm', opts, 'kaelder') : '';
   return nav + (sm === 'drukket' ? P.drukket() : sm === 'oftest' ? P.oftest() : sm === 'glemte' ? P.glemte() : P.samlingNu());
@@ -1337,10 +1337,10 @@ P.act = function (act, t, ev) {
 };
 
 
-/* ---------------------------------------------------------------- glemte flasker: længst tid i kælderen */
+/* ---------------------------------------------------------------- støvsamlere: længst tid i kælderen */
 P.glemte = function () {
   const minY = +ui('gl_y', 3);
-  let h = head('Glemte flasker', 'Flasker, der har ligget i kælderen længe, med dem der har ligget længst øverst. ' + filterNote());
+  let h = head('Støvsamlere', 'Flaskerne, der har ligget længst i kælderen, med de ældste beboere øverst. ' + filterNote());
   h += '<div class="chiprow">' + [[2, 'Over 2 år'], [3, 'Over 3 år'], [5, 'Over 5 år'], [8, 'Over 8 år']].map(function (o) { return '<button type="button" class="fbtn' + (minY === o[0] ? ' loc' : '') + '" data-seg="gl_y" data-val="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
   const now = new Date();
   const yrs = function (d) { return (now - d) / (365.25 * 864e5); };
