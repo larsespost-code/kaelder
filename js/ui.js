@@ -201,6 +201,10 @@ U.lines = function (xs, series, opts) {
   let max = opts.max || niceMax(Math.max.apply(null, all.concat([opts.pct ? 0.05 : 1])));
   // fit: y-aksen dækker kun området med data, med pæne trin (fx 20–50 i trin af 5), så grafen ikke er halvt tom
   let lo = 0, fitN = 0;
+  if (opts.int && all.length) { // hele tal (flasker): pæne heltalstrin
+    const mx = Math.max.apply(null, all.concat([1])), st = mx <= 6 ? 1 : mx <= 12 ? 2 : mx <= 30 ? 5 : mx <= 60 ? 10 : 20;
+    max = Math.ceil(mx / st) * st; fitN = max / st;
+  }
   if (opts.fit && all.length) {
     const mn = Math.min.apply(null, all), mx = Math.max.apply(null, all);
     const raw = Math.max(1e-9, (mx - mn) / 4), pw = Math.pow(10, Math.floor(Math.log10(raw)));

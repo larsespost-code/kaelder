@@ -1388,16 +1388,20 @@ P.oftest = function () {
     const ys = Array.from(new Set(allD.map(function (c) { return c.date.getFullYear(); }))).sort();
     const years = []; for (let yy = ys[0]; yy <= ys[ys.length - 1]; yy++) years.push(yy);
     const key = 'of_sel_' + dim;
-    const cand = rows.slice(0, 12).map(function (r) { return r.k; });
+    const cand = rows.slice(0, 8).map(function (r) { return r.k; });
     let sel = (A.ui[key] || cand.slice(0, 3)).filter(function (k) { return cand.indexOf(k) >= 0 || m.has(k); });
+    // valgte uden for top 8 vises også som knapper; resten kan tilføjes fra en liste
+    sel.forEach(function (k) { if (cand.indexOf(k) < 0) cand.push(k); });
     A.ui[key] = sel;
     const lbl = function (k) { return dim === 'cuvee' ? cuv(k).join(' ') : K.dimName(dim, k); };
     const col = function (i, k) { const j = cand.indexOf(k); return U.series(j >= 0 ? j : i); };
     const ser = sel.map(function (k, i) { const yv = years.map(function (yy) { return allD.filter(function (c) { return c.date.getFullYear() === yy && g(evItem(c)) === k; }).reduce(function (a, c) { return a + c.qty; }, 0); });
       return { name: lbl(k).length > 26 ? lbl(k).slice(0, 25) + '…' : lbl(k), color: dim === 'cls' ? U.color('cls', k, i) : col(i, k), ys: yv }; });
-    const tog = '<div class="chiprow" style="margin-bottom:6px">' + cand.map(function (k) { const on = sel.indexOf(k) >= 0, i = sel.indexOf(k);
-      return '<button type="button" class="fbtn' + (on ? ' loc' : '') + '" data-act="of-tog" data-k="' + e(k) + '">' + (on ? '<span class="sw" style="background:' + (dim === 'cls' ? U.color('cls', k, i) : col(i, k)) + ';display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px"></span>' : '') + e(lbl(k).length > 30 ? lbl(k).slice(0, 29) + '…' : lbl(k)) + '</button>'; }).join('') + '</div>';
-    h += '<div class="section" style="margin-top:14px">' + panel('År for år', tog + (ser.length ? U.lines(years.map(function (yy) { return String(yy) + (yy === y ? '*' : ''); }), ser, { h: 240, label: 'Drukket pr. år' }) : '<div class="empty">Vælg en eller flere ovenfor.</div>'),
+    const others = rows.filter(function (r) { return cand.indexOf(r.k) < 0; });
+    const tog = '<div class="toolbar" style="gap:6px;margin-bottom:6px">' + cand.map(function (k) { const on = sel.indexOf(k) >= 0, i = sel.indexOf(k);
+      return '<button type="button" class="fbtn' + (on ? ' loc' : '') + '" data-act="of-tog" data-k="' + e(k) + '">' + (on ? '<span class="sw" style="background:' + (dim === 'cls' ? U.color('cls', k, i) : col(i, k)) + ';display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px"></span>' : '') + e(lbl(k).length > 30 ? lbl(k).slice(0, 29) + '…' : lbl(k)) + '</button>'; }).join('') +
+      (others.length ? '<select data-act-sel="of-add" aria-label="Tilføj flere" style="max-width:220px"><option value="">+ Tilføj …</option>' + others.map(function (r) { return '<option value="' + e(r.k) + '">' + e(lbl(r.k)) + ' (' + r.q + ')</option>'; }).join('') + '</select>' : '') + '</div>';
+    h += '<div class="section" style="margin-top:14px">' + panel('År for år', tog + (ser.length ? U.lines(years.map(function (yy) { return String(yy) + (yy === y ? '*' : ''); }), ser, { h: 240, label: 'Drukket pr. år', int: true }) : '<div class="empty">Vælg en eller flere ovenfor.</div>'),
       { def: 'Flasker drukket pr. år. Tryk på knapperne for at vise eller skjule. * = år til dato.' }) + '</div>';
   }
   h += '<div class="bars" style="margin-top:12px">' + rows.slice(0, n).map(function (r, i) {
@@ -1468,6 +1472,8 @@ P.after = function () {
     q.addEventListener('input', upd);
     if (clr) clr.addEventListener('click', function () { q.value = ''; upd(); q.focus(); });
   }
+  const oa = document.querySelector('[data-act-sel="of-add"]');
+  if (oa) oa.addEventListener('change', function () { if (!oa.value) return; const key = 'of_sel_' + ui('of_d', 'cuvee'); const cur = (A.ui[key] || []).slice(); if (cur.indexOf(oa.value) < 0) cur.push(oa.value); A.ui[key] = cur; A.render(); });
   const dq = document.getElementById('drukket-q');
   if (dq) {
     const dclr = document.getElementById('drukket-clear');
