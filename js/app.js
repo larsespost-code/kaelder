@@ -8,7 +8,7 @@ const PAGES = [
   ['overblik', 'Overblik'], ['samling', 'Samling'], ['udforsk', 'Udforsk'], ['udvikling', 'Udvikling & indsigt'], '-', ['lab', 'Cellar Lab']
 ];
 /* Undersider samlet under én fane: side → [fane, ui-nøgle] */
-const SUB = { drukket: ['samling', 'sm'], geografi: ['udforsk', 'uf'], druer: ['udforsk', 'uf'], producenter: ['udforsk', 'uf'], forhandlere: ['udforsk', 'uf'], vaerdi: ['udvikling', 'udv'], analyse: ['udvikling', 'udv'], aar: ['udvikling', 'udv'] };
+const SUB = { drukket: ['samling', 'sm'], oftest: ['samling', 'sm'], glemte: ['samling', 'sm'], geografi: ['udforsk', 'uf'], druer: ['udforsk', 'uf'], producenter: ['udforsk', 'uf'], forhandlere: ['udforsk', 'uf'], vaerdi: ['udvikling', 'udv'], analyse: ['udvikling', 'udv'], aar: ['udvikling', 'udv'] };
 
 /* ---------------------------------------------------------------- datakilder */
 

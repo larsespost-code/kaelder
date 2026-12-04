@@ -255,7 +255,7 @@ K.build = function (tables, extras) {
       const store = known(pick(r, ['StoreName', 'Store']));
       const price = K.num(pick(r, ['Price', 'BottleCost', 'Cost'])) || w.price || 0;
       const q = K.num(pick(r, ['Quantity'])) || 1;
-      const key = w.id + '|' + size + '|' + loc + '|' + store + '|' + price;
+      const key = w.id + '|' + size + '|' + loc + '|' + store + '|' + price + '|' + pick(r, ['PurchaseDate']);
       if (!groups.has(key)) groups.set(key, { w: w, qty: 0, size: size, ml: K.sizeMl(size), price: price, loc: loc, bin: pick(r, ['Bin']), store: K.storeName(store), pdate: parseDate(pick(r, ['PurchaseDate'])) });
       groups.get(key).qty += q; total += q;
     });

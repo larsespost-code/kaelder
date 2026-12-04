@@ -120,9 +120,10 @@ P.locChips = function (title) {
     '<div class="faint" style="font-size:.8rem;margin:-2px 0 10px">' + (cur.size > 1 ? K.n0(K.sum(A.view)) + ' fl. på ' + cur.size + ' lokationer valgt. ' : '') + 'Tryk på flere lokationer for at lægge dem sammen.</div>';
 };
 P.samling = function () {
-  const sm = A.db.hasConsumed ? ui('sm', 'kaelder') : 'kaelder';
-  const nav = A.db.hasConsumed ? subnav('sm', [['kaelder', 'I kælderen'], ['drukket', 'Drukket']], 'kaelder') : '';
-  return nav + (sm === 'drukket' ? P.drukket() : P.samlingNu());
+  const opts = [['kaelder', 'Kælderen']].concat(A.db.bottleLevel ? [['glemte', 'Glemte']] : [], A.db.hasConsumed ? [['drukket', 'Drukket'], ['oftest', 'Oftest']] : []);
+  let sm = ui('sm', 'kaelder'); if (!opts.some(function (o) { return o[0] === sm; })) sm = 'kaelder';
+  const nav = opts.length > 1 ? subnav('sm', opts, 'kaelder') : '';
+  return nav + (sm === 'drukket' ? P.drukket() : sm === 'oftest' ? P.oftest() : sm === 'glemte' ? P.glemte() : P.samlingNu());
 };
 P.samlingNu = function () {
   let h = head('Min samling', filterNote(),
@@ -1336,6 +1337,65 @@ P.act = function (act, t, ev) {
 };
 
 
+/* ---------------------------------------------------------------- glemte flasker: længst tid i kælderen */
+P.glemte = function () {
+  const minY = +ui('gl_y', 3);
+  let h = head('Glemte flasker', 'Flasker, der har ligget i kælderen længe, med dem der har ligget længst øverst. ' + filterNote());
+  h += '<div class="chiprow">' + [[2, 'Over 2 år'], [3, 'Over 3 år'], [5, 'Over 5 år'], [8, 'Over 8 år']].map(function (o) { return '<button type="button" class="fbtn' + (minY === o[0] ? ' loc' : '') + '" data-seg="gl_y" data-val="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
+  const now = new Date();
+  const yrs = function (d) { return (now - d) / (365.25 * 864e5); };
+  // vinens alder i forhold til typen: hvornår den typisk bør drikkes
+  const ripe = { 'Mousserende': 8, 'Hvid': 8, 'Hvid, off-dry': 15, 'Orange': 8, 'Rosé': 3, 'Rød': 12, 'Sød': 25, 'Hedvin': 40, 'Øvrige': 10 };
+  const list = A.view.filter(function (i) { return i.pdate && yrs(i.pdate) >= minY; }).sort(function (a, b) { return a.pdate - b.pdate; });
+  if (!list.length) return h + '<div class="empty">Ingen flasker har ligget så længe' + (K.activeFilterCount() ? ' i udsnittet' : '') + '.</div>';
+  const tq = list.reduce(function (a, i) { return a + i.qty; }, 0);
+  h += '<div class="faint" style="margin:0 0 8px">' + K.n0(tq) + ' flasker af ' + K.n0(K.sum(A.view)) + ' har ligget over ' + minY + ' år.</div>';
+  h += '<div class="tw"><table class="dv sl"><thead><tr><th>Vin</th><th class="r">I kælderen</th></tr></thead><tbody>' + list.slice(0, 300).map(function (i) {
+    const w = i.w, age = w.nv ? null : now.getFullYear() - w.vintage, lim = ripe[w.cls] || 10;
+    const tag = age !== null && age >= lim ? ' <span class="tag">' + age + ' år gammel</span>' : '';
+    return '<tr class="click" data-wine="' + e(w.id) + '"><td><b>' + e(w.producerRaw) + '</b> ' + e(w.label) + ' ' + (w.nv ? 'NV' : w.vintage) + tag +
+      '<div class="faint" style="font-size:.8rem">' + e([w.regionDa, w.cls, i.loc, 'købt ' + K.date(i.pdate)].filter(Boolean).join(' · ')) + (i.qty > 1 ? ' · ' + i.qty + ' fl.' : '') + '</div></td>' +
+      '<td class="r num" style="white-space:nowrap;vertical-align:top"><b>' + K.n1(yrs(i.pdate)) + ' år</b></td></tr>';
+  }).join('') + '</tbody></table></div>';
+  return h + '<div class="faint" style="font-size:.8rem;margin-top:8px">Mærkatet viser vinens alder, når den er ældre end typen normalt holder (fx 8 år for hvidvin og 12 år for rødvin). Det er en tommelfingerregel, ikke en vurdering af netop din flaske.</div>';
+};
+/* ---------------------------------------------------------------- oftest drukket: vine, producenter, områder, druer … */
+P.oftest = function () {
+  let h = head('Oftest drukket', 'Det, du har drukket flest flasker af. ' + filterNote());
+  const dim = ui('of_d', 'cuvee'), per = ui('of_p', 'all');
+  const dims = [['cuvee', 'Vine'], ['producer', 'Producenter'], ['region', 'Regioner'], ['subregion', 'Underområder'], ['appellation', 'Appellationer'], ['country', 'Lande'], ['grape', 'Druer'], ['cls', 'Vintyper']];
+  h += '<div class="chiprow">' + dims.map(function (o) { return '<button type="button" class="fbtn' + (dim === o[0] ? ' loc' : '') + '" data-seg="of_d" data-val="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
+  const y = new Date().getFullYear();
+  h += U.seg('of_p', [['all', 'Altid'], ['3y', 'Seneste 3 år'], ['y', String(y)]], per);
+  const from = per === 'y' ? new Date(y, 0, 1) : per === '3y' ? new Date(Date.now() - 3 * 365.25 * 864e5) : null;
+  const all = P.drunkList().filter(function (c) { return c.drunk && (!from || c.date >= from); });
+  if (!all.length) return h + '<div class="empty" style="margin-top:12px">Intet drukket i perioden.</div>';
+  const g = K.DIMS[dim].get, m = new Map();
+  all.forEach(function (c) { const it = evItem(c); const k = g(it); if (!k) return; if (!m.has(k)) m.set(k, { k: k, q: 0, first: c.date, last: c.date, items: [] }); const o = m.get(k); o.q += c.qty; if (c.date < o.first) o.first = c.date; if (c.date > o.last) o.last = c.date; o.items.push(it); });
+  const rows = Array.from(m.values()).sort(function (a, b) { return (K.isRest(K.dimName(dim, a.k)) - K.isRest(K.dimName(dim, b.k))) || b.q - a.q || b.last - a.last; });
+  const n = +ui('of_n', 15), mx = rows[0].q;
+  const cuv = function (k) { const p = k.split('›'); let rest = p[1] || ''; if (rest.indexOf(p[0]) === 0) rest = rest.slice(p[0].length).trim(); return [p[0], rest]; };
+  const nm = function (k) { if (dim !== 'cuvee') return K.dimName(dim, k); const p = cuv(k); return '<b>' + e(p[0]) + '</b> ' + e(p[1]); };
+  const inStock = function (k) { return K.sum(A.all.filter(function (i) { return g(i) === k; })); };
+  h += '<div class="bars" style="margin-top:12px">' + rows.slice(0, n).map(function (r, i) {
+    const st = inStock(r.k);
+    return '<button type="button" class="ofrow" data-reg="' + U.reg(r.items, (dim === 'cuvee' ? cuv(r.k).join(' ') : K.dimName(dim, r.k)) + ': drukket', 'producer') + '">' +
+      '<span class="faint num">' + (i + 1) + '.</span><span class="ofn">' + (dim === 'cuvee' ? nm(r.k) : '<b>' + e(nm(r.k)) + '</b>') +
+      '<span class="faint" style="display:block;font-size:.8rem">' + (r.first.getFullYear() === r.last.getFullYear() ? r.last.getFullYear() : r.first.getFullYear() + '–' + r.last.getFullYear()) + ' · ' + (st ? st + ' fl. i kælderen' : 'ingen i kælderen') + '</span></span>' +
+      '<span class="oft"><i style="width:' + (100 * r.q / mx).toFixed(0) + '%"></i></span><span class="num" style="text-align:right"><b>' + r.q + '</b> fl.</span></button>';
+  }).join('') + '</div>';
+  if (rows.length > n) h += '<div style="margin-top:10px"><button class="link" data-seg="of_n" data-val="' + (n + 15) + '">Vis flere (' + (rows.length - n) + ' mere)</button></div>';
+  // sidste flaske af en favorit: drukket mindst to gange, kun én tilbage
+  const fav = [];
+  const byC = new Map(); P.drunkList().filter(function (c) { return c.drunk; }).forEach(function (c) { byC.set(c.w.cuvee, (byC.get(c.w.cuvee) || 0) + c.qty); });
+  const stock = new Map(); A.view.forEach(function (i) { const o = stock.get(i.w.cuvee) || { q: 0, w: i.w }; o.q += i.qty; stock.set(i.w.cuvee, o); });
+  stock.forEach(function (o, k) { if (o.q === 1 && (byC.get(k) || 0) >= 2) fav.push({ w: o.w, d: byC.get(k) }); });
+  fav.sort(function (a, b) { return b.d - a.d; });
+  if (fav.length) h += '<div class="section">' + panel('Sidste flaske af en favorit', '<div class="tw"><table class="dv sl"><tbody>' + fav.map(function (f) { const w = f.w;
+    return '<tr class="click" data-wine="' + e(w.id) + '"><td><b>' + e(w.producerRaw) + '</b> ' + e(w.label) + ' ' + (w.nv ? 'NV' : w.vintage) + '<div class="faint" style="font-size:.8rem">' + e([w.regionDa, w.cls].filter(Boolean).join(' · ')) + '</div></td><td class="r num faint" style="white-space:nowrap;vertical-align:top">drukket ' + f.d + ' gange</td></tr>'; }).join('') + '</tbody></table></div>',
+    { def: 'Vine, du har drukket mindst to gange, hvor der kun er én flaske tilbage. Måske tid til at genbestille.' }) + '</div>';
+  return h;
+};
 /* ---------------------------------------------------------------- drukne vine: nyeste først, år for år, med søgning */
 P.drunkList = function () {
   const ef = K.eventFilter(K.filters); const lf = K.filters.dims.location;
