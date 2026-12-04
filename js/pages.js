@@ -45,6 +45,10 @@ P.overblik = function () {
     panel('Producenter', U.bars(it, 'producer', { measure: m, top: 10 })) + '</div>';
   h += '<div class="section">' + panel('Årgange', U.vintages(it), { def: 'Antal flasker pr. årgang. NV står for sig. Årgang er ikke købsår og siger intet om modenhed.' }) + '</div>';
   h += '<div class="section"><h2>Observationer</h2>' + P.facts(it) + '</div>';
+  if (A.db.hasConsumed) {
+    const dl = P.drunkList().slice(0, 6);
+    if (dl.length) h += '<div class="section">' + panel('Senest drukket', '<div style="display:grid;gap:6px">' + dl.map(function (c) { const w = c.w; return '<button type="button" class="link" style="text-align:left;display:flex;justify-content:space-between;gap:10px" data-wine="' + e(w.id) + '"><span><b>' + e(w.producerRaw) + '</b> ' + e(w.label) + ' ' + (w.nv ? 'NV' : w.vintage) + '</span><span class="faint num" style="white-space:nowrap">' + K.date(c.date) + '</span></button>'; }).join('') + '</div><div style="margin-top:10px"><button class="link" data-act="go-drukket">Se alle drukne vine ›</button></div>') + '</div>';
+  }
   return h;
 };
 
@@ -112,6 +116,11 @@ P.locChips = function (title) {
     '<div class="faint" style="font-size:.8rem;margin:-2px 0 10px">' + (cur.size > 1 ? K.n0(K.sum(A.view)) + ' fl. på ' + cur.size + ' lokationer valgt. ' : '') + 'Tryk på flere lokationer for at lægge dem sammen.</div>';
 };
 P.samling = function () {
+  const sm = A.db.hasConsumed ? ui('sm', 'kaelder') : 'kaelder';
+  const nav = A.db.hasConsumed ? subnav('sm', [['kaelder', 'I kælderen'], ['drukket', 'Drukket']], 'kaelder') : '';
+  return nav + (sm === 'drukket' ? P.drukket() : P.samlingNu());
+};
+P.samlingNu = function () {
   let h = head('Min samling', filterNote(),
     '<button class="btn" data-act="wl-view">Vinkort</button>');
   h += P.locChips('');
@@ -1311,12 +1320,53 @@ P.act = function (act, t, ev) {
       const o = { app: 'min-kaelder', time: new Date().toISOString(), tables: K.store.get('tables', null), history: K.store.get('history', []), catalog: K.store.get('catalog', {}), aliases: K.store.get('aliases', null), log: K.store.get('log', []), settings: Object.assign({}, K.settings(), { syncKey: '' }) };
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' })); a.download = 'min-kaelder-backup-' + o.time.slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove(); break;
     }
+    case 'go-drukket': A.ui.sm = 'drukket'; A.go('samling'); break;
     case 'lab-recipe': A.ui.b_r = t.dataset.r; A.ui.b_c = t.dataset.c; A.ui.b_m = t.dataset.m; A.ui.b_v = t.dataset.v; A.ui.b_p = t.dataset.p; A.render(); { const el = document.getElementById('lab-builder'); if (el) el.scrollIntoView({ block: 'start' }); } break;
     case 'pr-tog': { const key = 'pr_sel_' + t.dataset.dim; const cur = (A.ui[key] || []).slice(); const k = t.dataset.k; const i = cur.indexOf(k); if (i >= 0) cur.splice(i, 1); else cur.push(k); A.ui[key] = cur; A.render(); } break;
   }
 };
 
 
+/* ---------------------------------------------------------------- drukne vine: nyeste først, år for år, med søgning */
+P.drunkList = function () {
+  const ef = K.eventFilter(K.filters); const lf = K.filters.dims.location;
+  return A.db.consumed.filter(ef).filter(function (c) { if (!lf) return true; const hs = lf.vals.has(c.loc); return lf.mode === 'out' ? !hs : hs; })
+    .slice().sort(function (a, b) { return b.date - a.date; });
+};
+P.drukket = function () {
+  let h = head('Drukket', 'Alle flasker, du har drukket eller givet væk, nyeste først. ' + filterNote());
+  const all = P.drunkList();
+  if (!all.length) return h + '<div class="empty">Ingen registrerede drukne flasker i udsnittet.</div>';
+  const years = Array.from(new Set(all.map(function (c) { return c.date.getFullYear(); }))).sort(function (a, b) { return b - a; });
+  const yr = ui('dk_y', '');
+  h += '<div class="chiprow">' + [['', 'Alle år']].concat(years.map(function (y) { return [String(y), String(y)]; })).map(function (o) {
+    const n = o[0] ? all.filter(function (c) { return String(c.date.getFullYear()) === o[0]; }).reduce(function (a, c) { return a + c.qty; }, 0) : all.reduce(function (a, c) { return a + c.qty; }, 0);
+    return '<button type="button" class="fbtn' + (yr === o[0] ? ' loc' : '') + '" data-seg="dk_y" data-val="' + o[0] + '">' + o[1] + ' <span class="faint" style="font-weight:400">' + n + '</span></button>';
+  }).join('') + '</div>';
+  h += '<div class="toolbar"><span class="sbox"><input type="search" id="drukket-q" placeholder="Søg i drukne vine …" value="' + e(ui('dq', '')) + '"><button type="button" class="sclear" id="drukket-clear" aria-label="Ryd søgning"' + (ui('dq', '') ? '' : ' hidden') + '>×</button></span></div>';
+  h += '<div id="drukket-tbl">' + P.drukketTable() + '</div>';
+  return h;
+};
+P.drukketTable = function () {
+  const words = K.fold(ui('dq', '')).trim().split(/\s+/).filter(Boolean);
+  const yr = ui('dk_y', '');
+  const list = P.drunkList().filter(function (c) { return (!yr || String(c.date.getFullYear()) === yr) && words.every(function (w) { return c.w.search.indexOf(w) >= 0; }); });
+  if (!list.length) return '<div class="empty">Ingen drukne vine matcher' + (words.length ? ' »' + e(ui('dq', '')) + '«' : '') + '.</div>';
+  const RS = { Drank: '', Restaurant: 'Restaurant', Gifted: 'Givet væk', Sold: 'Solgt', Spoiled: 'Dårlig', Tasted: 'Smagt', Missing: 'Forsvundet' };
+  const tq = list.reduce(function (a, c) { return a + c.qty; }, 0);
+  let last = null, out = '';
+  list.slice(0, 400).forEach(function (c) {
+    const y = c.date.getFullYear(), w = c.w;
+    if (y !== last) { const n = list.filter(function (x) { return x.date.getFullYear() === y; }).reduce(function (a, x) { return a + x.qty; }, 0); out += '<tr class="gh2"><td colspan="3"><b>' + y + '</b> <span class="faint">' + n + ' fl.</span></td></tr>'; last = y; }
+    const why = RS[c.reason] !== undefined ? RS[c.reason] : c.reason;
+    out += '<tr class="click" data-wine="' + e(w.id) + '"><td><b>' + e(w.producerRaw) + '</b> ' + e(w.label) + ' ' + (w.nv ? 'NV' : w.vintage) + (why ? ' <span class="tag">' + e(why) + '</span>' : '') +
+      '<div class="faint" style="font-size:.8rem">' + e([w.regionDa, w.master !== K.UNKNOWN ? w.master : '', w.cls, c.loc].filter(Boolean).join(' · ')) + '</div></td>' +
+      '<td class="r num" style="white-space:nowrap">' + K.date(c.date).replace(/ \d{4}$/, '') + '</td><td class="r num">' + (c.qty > 1 ? c.qty + ' fl.' : '') + '</td></tr>';
+  });
+  return '<div class="faint" style="margin:0 0 8px">' + K.n0(tq) + ' flasker' + (words.length ? ' · <button type="button" class="link" onclick="var c=document.getElementById(\'drukket-clear\');c&&c.click()">Vis alle</button>' : '') + '</div>' +
+    '<div class="tw"><table class="dv sl"><thead><tr><th>Vin</th><th class="r">Dato</th><th class="r"></th></tr></thead><tbody>' + out + '</tbody></table></div>' +
+    (list.length > 400 ? '<div class="faint" style="margin-top:6px">Viser 400 af ' + list.length + '. Søg eller vælg et år for at se resten.</div>' : '');
+};
 /* efter hver visning: input-felter, der ikke skal gen-tegne hele siden */
 P.after = function () {
   const q = document.getElementById('samling-q');
@@ -1325,6 +1375,13 @@ P.after = function () {
     const upd = function () { A.ui.q = q.value; if (clr) clr.hidden = !q.value; U.resetReg(); document.getElementById('samling-tbl').innerHTML = P.samlingTable(); };
     q.addEventListener('input', upd);
     if (clr) clr.addEventListener('click', function () { q.value = ''; upd(); q.focus(); });
+  }
+  const dq = document.getElementById('drukket-q');
+  if (dq) {
+    const dclr = document.getElementById('drukket-clear');
+    const dupd = function () { A.ui.dq = dq.value; if (dclr) dclr.hidden = !dq.value; document.getElementById('drukket-tbl').innerHTML = P.drukketTable(); };
+    dq.addEventListener('input', dupd);
+    if (dclr) dclr.addEventListener('click', function () { dq.value = ''; dupd(); dq.focus(); });
   }
   const pq = document.getElementById('pr-q');
   if (pq) { pq.addEventListener('change', function () { A.ui.pr_q = pq.value; A.render(); }); }
