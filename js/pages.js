@@ -169,15 +169,15 @@ P.samlingFlat = function (it, sort, rev) {
   list.slice(0, 600).forEach(function (o) {
     const w = o.w;
     if (grp) { const g = grp(o); if (g !== last) { const gq = list.filter(function (x) { return grp(x) === g; }).reduce(function (a, x) { return a + x.qty; }, 0);
-      out += '<tr class="gh2"><td colspan="6"><b>' + e(g) + '</b> <span class="faint">' + K.n0(gq) + ' fl.</span></td></tr>'; last = g; } }
+      out += '<tr class="gh2"><td colspan="7"><b>' + e(g) + '</b> <span class="faint">' + K.n0(gq) + ' fl.</span></td></tr>'; last = g; } }
     const locTxt = Object.keys(o.locs).sort(function (a, b) { return o.locs[b] - o.locs[a]; }).map(function (l) { return l + (Object.keys(o.locs).length > 1 ? ' ' + o.locs[l] : ''); }).join(', ');
     out += '<tr class="click" data-wine="' + e(w.id) + '"><td><b>' + e(w.producerRaw) + '</b> ' + e(w.label) + (o.sizes.length ? ' <span class="tag">' + e(o.sizes.join(', ')) + '</span>' : '') +
       '<div class="faint" style="font-size:.8rem">' + e([w.regionDa, w.master !== K.UNKNOWN ? w.master : ''].filter(Boolean).join(' · ')) + '<span class="sm"> · ' + e(w.cls) + (locTxt ? ' · ' + e(locTxt) : '') + '</span></div></td>' +
       '<td class="r num">' + (w.nv ? 'NV' : w.vintage) + '</td><td class="xm">' + e(w.cls) + '</td>' + (A.db.hasLoc ? '<td class="xm">' + e(locTxt) + '</td>' : '<td class="xm"></td>') +
-      '<td class="r num"><b>' + o.qty + '</b></td><td class="r num xm">' + (o.val ? K.money(o.val) : '–') + '</td></tr>';
+      '<td class="r num"><b>' + o.qty + '</b></td><td class="r num" style="white-space:nowrap">' + (o.val ? K.money(o.val / o.qty) : '–') + '</td><td class="r num xm">' + (o.val ? K.money(o.val) : '–') + '</td></tr>';
   });
   return '<div class="faint" style="margin:0 0 8px">' + K.n0(list.length) + ' vine · ' + K.n0(tq) + ' flasker' + (ui('q', '') ? ' · <button type="button" class="link" onclick="var c=document.getElementById(\'samling-clear\');c&&c.click()">Vis alle vine</button>' : '') + '</div>' +
-    '<div class="tw"><table class="dv sl"><thead><tr><th>Vin</th><th class="r">Årgang</th><th class="xm">Type</th><th class="xm">Lokation</th><th class="r">Antal</th><th class="r xm">Værdi</th></tr></thead><tbody>' + out + '</tbody></table></div>' +
+    '<div class="tw"><table class="dv sl"><thead><tr><th>Vin</th><th class="r">Årgang</th><th class="xm">Type</th><th class="xm">Lokation</th><th class="r">Antal</th><th class="r">Pr. fl.</th><th class="r xm">Værdi i alt</th></tr></thead><tbody>' + out + '</tbody></table></div>' +
     (list.length > 600 ? '<div class="faint" style="margin-top:6px">Viser 600 af ' + list.length + ' vine. Søg eller filtrér for at se resten.</div>' : '');
 };
 
