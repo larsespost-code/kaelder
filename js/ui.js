@@ -300,7 +300,7 @@ U.heat = function (items, rdim, cdim, opts) {
     let m = '<div class="hml">';
     rkeys.forEach(function (r) {
       const cs = ckeys.map(function (c) { return { c: c, it: cell[r + '\u0000' + c], v: vals[r + '\u0000' + c] }; })
-        .filter(function (x) { return x.it && x.it.length; }).sort(function (a, b) { return b.v - a.v; });
+        .filter(function (x) { return x.it && x.it.length; }).sort(function (a, b) { return ((a.c === '…') - (b.c === '…')) || b.v - a.v; });
       if (!cs.length) return;
       m += '<div class="hml-r"><div class="hml-h">' + (r === '…' ? '<span>Øvrige</span>' : '<button class="link" type="button"' + U.act(rdim, r, rowT[r], K.DIMS[rdim].label + ': ' + nm(rdim, r)) + '>' + esc(nm(rdim, r)) + '</button>') +
         '<span class="faint num">' + (mode === 'abs' ? fmt(M(rowT[r])) : K.n0(M(rowT[r]) / (M(grand) || 1) * 100) + '%') + '</span></div><div class="hml-c">' +
