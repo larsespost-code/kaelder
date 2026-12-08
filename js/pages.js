@@ -35,7 +35,7 @@ P.overblik = function () {
   const m = ui('ov_m', 'bottles');
   let h = head('Overblik', filterNote(), '<button class="btn" data-nav="vinkort">Vinkort</button>') + notice();
   h += U.kpis([
-    { v: K.n0(s.bottles), l: 'Flasker', s: K.n1(s.bottles / (s.wines || 1)) + ' pr. vin', reg: U.reg(it, 'Alle flasker', 'producer') },
+    { v: K.n0(s.bottles), l: 'Flasker', reg: U.reg(it, 'Alle flasker', 'producer') },
     { v: K.n0(s.wines), l: 'Unikke vine', s: K.n0(s.cuvees) + ' cuvéer på tværs af årgange', reg: U.reg(it, 'Alle vine', 'producer'), tip: 'En vin er én vin i én årgang. Cuvéer samler samme vin på tværs af årgange.' }
   ].concat(P.yearTiles()));
   h += '<div class="section" style="margin-top:14px">' + panel('Vintype', U.stack(it, 'cls'), { def: 'Mousserende og hedvin tælles kun her, ikke også som hvid eller rosé. Klik for at åbne en profil.' }) + '</div>';
@@ -978,15 +978,12 @@ P.lab = function () {
   const it = A.view;
   let h = head('Cellar Lab', 'Alt beregnes på de valgte filtre og er klikbart ned på enkeltvine.' + (K.activeFilterCount() ? ' ' + filterNote() : ''));
   if (!it.length) return h + noData();
-  h += '<nav class="toolbar" style="margin-bottom:18px">' + [['lab-builder', 'Analysebygger'], ['lab-depth', 'Bredde og dybde'], ['lab-vert', 'Vertikaler'], ['lab-hor', 'Horisontaler'], ['lab-vint', 'Årgangsunivers'], ['lab-div', 'Diversitet'], ['lab-rare', 'Sjældne kombinationer'], ['lab-overlap', 'Producentoverlap']].map(function (x) { return '<a class="btn sm" href="#lab" data-act="jump" data-to="' + x[0] + '">' + x[1] + '</a>'; }).join('') + '</nav>';
-  h += P.builder(it);
+  h += '<nav class="toolbar" style="margin-bottom:18px">' + [['lab-depth', 'Bredde og dybde'], ['lab-vert', 'Vertikaler'], ['lab-hor', 'Horisontaler'], ['lab-vint', 'Årgangsunivers'], ['lab-builder', 'Analysebygger']].map(function (x) { return '<a class="btn sm" href="#lab" data-act="jump" data-to="' + x[0] + '">' + x[1] + '</a>'; }).join('') + '</nav>';
   h += P.depth(it);
   h += '<div class="section" id="lab-vert">' + panel('Vertikaler', P.verticalMatrix(it, false), { def: 'Samme vin (producent + navn) i mindst to forskellige årgange. Specialcuvéer har eget navn og slås ikke sammen med standardcuvéen. NV tæller ikke som årgang.' }) + '</div>';
   h += P.horizontals(it);
   h += P.vintUniverse(it);
-  h += P.diversityPanel(it);
-  h += P.rare(it);
-  h += P.overlap(it);
+  h += '<div class="section">' + P.builder(it) + '</div>';
   return h;
 };
 P.builder = function (it) {
@@ -1030,23 +1027,13 @@ P.depth = function (it) {
   const per = Array.from(K.group(it, function (i) { return i.w.id; }).values());
   const buckets = [1, 2, 3, 4, 5, 6].map(function (b) { const g = per.filter(function (x) { const q = K.sum(x); return b === 6 ? q >= 6 : q === b; }); return { b: b, n: g.length, q: g.reduce(function (a, x) { return a + K.sum(x); }, 0), items: [].concat.apply([], g) }; });
   const tot = K.sum(it), wines = per.length;
-  let body = '<div class="grid g2"><div>' + U.columns(buckets.map(function (x) { return { label: x.b === 6 ? '6+' : String(x.b), v: x.n, act: x.items.length ? ' data-reg="' + U.reg(x.items, 'Vine med ' + (x.b === 6 ? '6 eller flere' : x.b) + ' fl.') + '"' : '', tip: x.n + ' vinposter med ' + (x.b === 6 ? '6+' : x.b) + ' fl. = ' + x.q + ' fl. (' + K.pct(x.q / tot) + ' af flaskerne)' }; }), { h: 180, label: 'Flasker pr. vin' }) +
-    '<div class="faint" style="font-size:.78rem">Antal vinposter (iWine) efter hvor mange flasker du har af hver.</div></div><div><dl class="kv">' +
-    '<dt>Singletons</dt><dd>' + buckets[0].n + ' af ' + wines + ' vinposter (' + K.pct(buckets[0].n / (wines || 1)) + ') · ' + buckets[0].q + ' af ' + tot + ' fl. (' + K.pct(buckets[0].q / (tot || 1)) + ')</dd>' +
-    '<dt>Gns. flasker pr. vin</dt><dd class="num">' + K.n2(tot / (wines || 1)) + '</dd>' +
-    '<dt>Gns. flasker pr. cuvée</dt><dd class="num">' + K.n2(tot / (K.group(it, 'cuvee').size || 1)) + '</dd>' +
-    '<dt>Gns. flasker pr. producent</dt><dd class="num">' + K.n2(tot / (K.group(it, 'producer').size || 1)) + '</dd>' +
-    '<dt>Sidste flasker</dt><dd>' + buckets[0].n + ' vine har kun én flaske tilbage <button class="link" data-reg="' + U.reg(buckets[0].items, 'Sidste flaske') + '">vis</button></dd></dl>' +
-    '<h3 style="margin:16px 0 6px;font-size:.95rem">Eneste repræsentant</h3><dl class="kv">' + ['producer', 'region', 'grape', 'appellation'].map(function (d) {
-      const one = K.rank(it.filter(function (i) { return d !== 'appellation' || i.w.appellation; }), d).filter(function (r) { return r.v === 1; });
-      return '<dt>' + K.DIMS[d].label + '</dt><dd>' + one.length + ' med kun én flaske' + (one.length ? ' <button class="link" data-reg="' + U.reg([].concat.apply([], one.map(function (o) { return o.items; })), K.DIMS[d].label + ' med én flaske') + '">vis</button>' : '') + '</dd>';
-    }).join('') + '</dl></div></div>';
+  let body = '';
   // bredde vs dybde pr. producent
   const pr = Array.from(K.group(it, 'producer')).map(function (x) { const s = K.stats(x[1]); return { k: x[0], items: x[1], s: s, depth: s.bottles / (s.cuvees || 1) }; }).filter(function (x) { return x.s.bottles >= 3; });
   const br = pr.slice().sort(function (a, b) { return b.s.cuvees - a.s.cuvees || b.s.vintages - a.s.vintages; }).slice(0, 8);
   const dp = pr.slice().sort(function (a, b) { return b.depth - a.depth || b.s.bottles - a.s.bottles; }).slice(0, 8);
   const tbl = function (list, col) { return '<div class="tw"><table><thead><tr><th>Producent</th><th class="r">Fl.</th><th class="r">Cuvéer</th><th class="r">Årg.</th><th class="r">Fl./cuvée</th></tr></thead><tbody>' + list.map(function (x) { return '<tr class="click"' + U.act('producer', x.k, x.items) + '><td>' + e(x.k) + '</td><td class="r num">' + x.s.bottles + '</td><td class="r num"' + (col === 'b' ? ' style="font-weight:600"' : '') + '>' + x.s.cuvees + '</td><td class="r num">' + x.s.vintages + '</td><td class="r num"' + (col === 'd' ? ' style="font-weight:600"' : '') + '>' + K.n1(x.depth) + '</td></tr>'; }).join('') + '</tbody></table></div>'; };
-  body += '<div class="grid g2" style="margin-top:18px"><div><h3 style="font-size:.95rem;margin-bottom:6px">Bredde: flest forskellige cuvéer</h3>' + tbl(br, 'b') + '</div><div><h3 style="font-size:.95rem;margin-bottom:6px">Dybde: flest flasker pr. cuvée</h3>' + tbl(dp, 'd') + '</div></div><div class="faint" style="font-size:.78rem;margin-top:6px">Producenter med mindst 3 flasker.</div>';
+  body += '<div class="grid g2"><div><h3 style="font-size:.95rem;margin-bottom:6px">Bredde: flest forskellige cuvéer</h3>' + tbl(br, 'b') + '</div><div><h3 style="font-size:.95rem;margin-bottom:6px">Dybde: flest flasker pr. cuvée</h3>' + tbl(dp, 'd') + '</div></div><div class="faint" style="font-size:.78rem;margin-top:6px">Producenter med mindst 3 flasker.</div>';
   return '<div class="section" id="lab-depth">' + panel('Bredde og dybde', body) + '</div>';
 };
 P.horizontals = function (it) {
@@ -1080,9 +1067,7 @@ P.vintUniverse = function (it) {
   const cut = +ui('vu_cut', 2020);
   const after = num.filter(function (v) { return v >= cut; }).length;
   const hd = ui('vu_d', 'region');
-  let body = '<div class="grid g2"><div>' + U.vintages(it) + '</div><div><dl class="kv"><dt>Ældste / yngste</dt><dd class="num">' + (num.length ? num[0] + ' / ' + num[num.length - 1] : '–') + '</dd><dt>Mest repræsenteret</dt><dd class="num">' + (mode ? mode[0] + ' (' + mode[1] + ' fl.)' : '–') + '</dd>' +
-    '<dt>Median / gennemsnit</dt><dd class="num">' + (num.length ? num[Math.floor((num.length - 1) / 2)] + ' / ' + K.n1(mean) : '–') + '</dd><dt>Spredning (sd)</dt><dd class="num">' + K.n1(sd) + ' år</dd><dt>Uden årgang (NV)</dt><dd class="num">' + nv + ' fl.</dd>' +
-    '<dt>Fra og med <input type="number" value="' + cut + '" data-act="vu-cut" style="width:76px;padding:2px 6px"></dt><dd class="num">' + after + ' fl. (' + K.pct(after / (num.length || 1)) + ' af flasker med årgang)</dd></dl><div class="faint" style="font-size:.78rem;margin-top:8px">Vægtet pr. flaske. Ikke købsår, modenhed eller årgangskvalitet.</div></div></div>';
+  let body = U.vintages(it) + (mode ? '<div style="margin-top:8px"><span class="faint">Mest repræsenteret:</span> <b>' + mode[0] + '</b> (' + mode[1] + ' fl.)</div>' : '');
   body += '<div style="margin-top:16px">' + U.select('vu_d', [['region', 'Årgang × region'], ['grape', 'Årgang × drue'], ['producer', 'Årgang × producent'], ['color', 'Årgang × farve']], hd) + '</div><div style="margin-top:8px">' + U.heat(it, hd, 'vintage', { topR: 14, topC: 22 }) + '</div>';
   return '<div class="section" id="lab-vint">' + panel('Årgangsunivers', body) + '</div>';
 };
@@ -1175,7 +1160,7 @@ P.wineList = function (items, opts) {
           const ls = pm.get(pn).sort(function (a, b) { return (a.w.nv ? -1 : b.w.nv ? 1 : a.w.vintage - b.w.vintage) || cmp(a.w.label, b.w.label) || a.ml - b.ml; });
           h += '<div class="wl-prod"><h4>' + e(pn) + '</h4>' + ls.map(function (l) {
             const grape = l.w.varietal && l.w.varietal !== K.UNKNOWN ? l.w.varietal : l.w.master;
-            return '<div class="wl-line' + (opts.priv ? ' priv' : '') + '"><span class="yr">' + (l.w.nv ? 'NV' : l.w.vintage) + '</span>' +
+            return '<div class="wl-line' + (opts.priv ? ' priv' : '') + '" data-wine="' + e(l.w.id) + '"><span class="yr">' + (l.w.nv ? 'NV' : l.w.vintage) + '</span>' +
               '<span class="d">' + e(l.w.label) + (l.ml !== 750 ? '<span class="sz">' + K.sizeLabel(l.ml) + '</span>' : '') +
               (opts.priv && Object.keys(l.locs).length ? '<span class="lc">' + e(Object.keys(l.locs).map(function (k) { return k + ' ' + l.locs[k]; }).join(', ')) + '</span>' : '') + '</span>' +
               '<span class="g">' + e(grape === K.UNKNOWN ? '' : grape) + '</span>' +
