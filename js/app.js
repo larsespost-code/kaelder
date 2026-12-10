@@ -13,6 +13,7 @@ const SUB = { drukket: ['samling', 'sm'], oftest: ['samling', 'sm'], glemte: ['s
 /* ---------------------------------------------------------------- datakilder */
 
 A.load = async function () {
+  A.setTitle();
   const s = K.settings();
   A.notice = '';
   if (s.syncUrl && s.syncKey) {
@@ -95,9 +96,12 @@ A.usePayload = function (p, live, refreshing) {
   A.log = p.log || [];
   if (p.aliases) K.store.set('aliases', p.aliases);
   if (p.settings && Array.isArray(p.settings.weekendLocations)) K.saveSettings({ weekendLocations: p.settings.weekendLocations });
+  if (p.settings && typeof p.settings.owner === 'string') { K.saveSettings({ owner: p.settings.owner }); A.setTitle(); }
   A.setDb(K.build(p.tables || {}));
 };
 
+A.setTitle = function () { const t = K.appTitle(); document.title = t; const b = document.querySelector('.brand .home b'); if (b) b.textContent = t; };
+A.pushSettings = function () { const s = K.settings(); if (s.syncUrl) A.post({ action: 'settings', settings: { weekendLocations: s.weekendLocations || [], owner: s.owner || '' } }).catch(function () { }); };
 A.setDb = function (db) {
   A.db = db; A.all = db.items;
   A.refresh();

@@ -1211,6 +1211,7 @@ P.data = function () {
         '<label class="btn"><input type="file" id="file-in" accept=".csv,text/csv" multiple hidden> Vælg CSV-filer …</label><div id="drop" style="margin-top:10px;border:1px dashed var(--line-2);border-radius:var(--r);padding:18px;text-align:center;color:var(--ink-3)">… eller slip filerne her</div>')) + '</div>';
   // settings
   h += '<div class="grid g2 section">' + panel('Indstillinger', '<div style="display:grid;gap:12px">' +
+    '<label>Dit navn<br><input type="text" data-act="cfg-owner" value="' + e(s.owner || '') + '" placeholder="fx Pelle" maxlength="30" autocomplete="given-name" style="width:100%;max-width:260px"><br><span class="faint" style="font-size:13px">Bruges i titlen: »' + e(K.appTitle()) + '«. Tomt felt giver »Mine vine«.</span></label>' +
     '<div>Weekendlokationer<br>' + (db.hasLoc ? '<div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px">' + db.locations.filter(Boolean).map(function (l) { return '<label class="inl"><input type="checkbox" data-act="cfg-wk" value="' + e(l) + '"' + ((s.weekendLocations || []).indexOf(l) >= 0 ? ' checked' : '') + '> ' + e(l) + '</label>'; }).join('') + '</div><span class="faint" style="font-size:13px">Knappen »Weekendvine« i filterlinjen viser røde vine på de valgte lokationer.</span>' : '<span class="faint">Kræver lokationsdata fra CellarTracker (Individual Bottles).</span>') + '</div>' +
     '<label>Visningsvaluta<br>' + U.select('cfg-cur', [['EUR', 'EUR (kildens valuta)'], ['DKK', 'DKK']], s.currency, ' data-act="cfg-cur"') + (s.currency === 'DKK' ? ' kurs <input type="number" step="0.01" value="' + s.dkkRate + '" data-act="cfg-rate" style="width:90px"> kr. pr. € <span class="faint">(fast kurs du selv angiver)</span>' : '') + '</label>' +
     '</div>') +
@@ -1297,8 +1298,9 @@ P.act = function (act, t, ev) {
       A.load().then(function () { A.refresh(); }); break;
     }
     case 'cfg-clear': K.saveSettings({ syncUrl: '', syncKey: '' }); K.store.del('lastPayload'); A.load().then(function () { A.refresh(); }); break;
-    case 'cfg-wk': { const v = []; document.querySelectorAll('[data-act="cfg-wk"]').forEach(function (b) { if (b.checked) v.push(b.value); }); K.saveSettings({ weekendLocations: v }); if (s.syncUrl) A.post({ action: 'settings', settings: { weekendLocations: v } }).catch(function () { }); A.renderFilters(); } break;
+    case 'cfg-wk': { const v = []; document.querySelectorAll('[data-act="cfg-wk"]').forEach(function (b) { if (b.checked) v.push(b.value); }); K.saveSettings({ weekendLocations: v }); A.pushSettings(); A.renderFilters(); } break;
     case 'mad-loc': { const l = t.dataset.loc; const cur = K.filters.dims.location; const vals = cur && cur.mode === 'in' ? new Set(cur.vals) : new Set(); if (l === '*') vals.clear(); else if (l === '#wk') { vals.clear(); (K.settings().weekendLocations || []).forEach(function (x) { if (A.db.locations.indexOf(x) >= 0) vals.add(x); }); } else { const wk = (K.settings().weekendLocations || []).filter(function (x) { return A.db.locations.indexOf(x) >= 0; }); if (vals.has(l)) vals.delete(l); else vals.add(l); } A.setFilter('location', vals, 'in'); } break;
+    case 'cfg-owner': K.saveSettings({ owner: t.value.trim().slice(0, 30) }); A.setTitle(); A.pushSettings(); A.render(); break;
     case 'cfg-cur': K.saveSettings({ currency: t.value }); A.refresh(); break;
     case 'cfg-rate': K.saveSettings({ dkkRate: +t.value || 7.46 }); A.refresh(); break;
     case 'alias-add': case 'alias-del': {

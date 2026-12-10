@@ -167,12 +167,14 @@ K.store = {
 K.DEFAULT_ALIASES = { 'Jean-François Ganevat': 'Ganevat', 'Anne et Jean-François Ganevat': 'Ganevat' };
 K.settings = function () {
   if (!K._settings) {
-    K._settings = Object.assign({ currency: 'EUR', dkkRate: 7.46, weekendLocations: ['Køleskabet', 'Vinkøleskabet', 'Under sengen'], syncUrl: '', syncKey: '' }, K.store.get('settings', {}));
+    K._settings = Object.assign({ currency: 'EUR', dkkRate: 7.46, weekendLocations: ['Køleskabet', 'Vinkøleskabet', 'Under sengen'], owner: '', syncUrl: '', syncKey: '' }, K.store.get('settings', {}));
     if (K._settings.weekendLocation && !K._settings.weekendLocations.length) K._settings.weekendLocations = [K._settings.weekendLocation];
     delete K._settings.weekendLocation;
   }
   return K._settings;
 };
+/* »Lars' vine«, »Pelles vine« … eller »Mine vine«, før et navn er skrevet */
+K.appTitle = function () { const n = (K.settings().owner || '').trim(); return n ? n + (/[sxz]$/i.test(n) ? "'" : 's') + ' vine' : 'Mine vine'; };
 K.saveSettings = function (patch) { Object.assign(K.settings(), patch); K.store.set('settings', K.settings()); };
 K.aliases = function () { return K.store.get('aliases', null) || Object.assign({}, K.DEFAULT_ALIASES); };
 
