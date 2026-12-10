@@ -31,7 +31,7 @@ U.tipAttr = function (s) { return ' data-tip="' + esc(s) + '"'; };
 
 U.kpis = function (list) {
   return '<div class="kpis">' + list.filter(Boolean).map(function (k) {
-    return '<div class="kpi' + (k.reg !== undefined ? ' click' : '') + '"' + (k.reg !== undefined ? ' data-reg="' + k.reg + '" role="button" tabindex="0"' : '') + (k.tip ? U.tipAttr(k.tip) : '') + '><div class="v">' + k.v + '</div><div class="l">' + esc(k.l) + '</div>' + (k.s ? '<div class="s">' + k.s + '</div>' : '') + '</div>';
+    return '<div class="kpi' + (k.reg !== undefined || k.act ? ' click' : '') + '"' + (k.reg !== undefined ? ' data-reg="' + k.reg + '" role="button" tabindex="0"' : k.act ? ' data-act="' + esc(k.act) + '"' + (k.y ? ' data-y="' + esc(k.y) + '"' : '') + ' role="button" tabindex="0"' : '') + (k.tip ? U.tipAttr(k.tip) : '') + '><div class="v">' + k.v + '</div><div class="l">' + esc(k.l) + '</div>' + (k.s ? '<div class="s">' + k.s + '</div>' : '') + '</div>';
   }).join('') + '</div>';
 };
 

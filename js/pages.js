@@ -1317,6 +1317,8 @@ P.act = function (act, t, ev) {
     }
     case 'of-tog': { const key = 'of_sel_' + ui('of_d', 'cuvee'); const cur = (A.ui[key] || []).slice(); const k = t.dataset.k; const i = cur.indexOf(k); if (i >= 0) cur.splice(i, 1); else cur.push(k); A.ui[key] = cur; A.render(); } break;
     case 'go-drukket': A.ui.sm = 'drukket'; A.go('samling'); break;
+    case 'yr-drunk': A.ui.sm = 'drukket'; A.ui.dk_y = String(t.dataset.y); A.ui.dq = ''; A.go('samling'); break;
+    case 'yr-buys': P.showBuys(+t.dataset.y); break;
     case 'lab-recipe': A.ui.b_r = t.dataset.r; A.ui.b_c = t.dataset.c; A.ui.b_m = t.dataset.m; A.ui.b_v = t.dataset.v; A.ui.b_p = t.dataset.p; A.render(); { const el = document.getElementById('lab-builder'); if (el) el.scrollIntoView({ block: 'start' }); } break;
     case 'pr-tog': { const key = 'pr_sel_' + t.dataset.dim; const cur = (A.ui[key] || []).slice(); const k = t.dataset.k; const i = cur.indexOf(k); if (i >= 0) cur.splice(i, 1); else cur.push(k); A.ui[key] = cur; A.render(); } break;
   }
@@ -1698,15 +1700,32 @@ P.vinaar = function () {
   const block = function (yy) {
     const s = P.yearStats(yy);
     return (s.ufuldstaendigt ? '<div style="margin:0 0 10px"><span class="tag">' + yy + ' er ikke slut endnu</span></div>' : '') + U.kpis([
-      { v: K.n0(s.koebt.flasker), l: 'Købte flasker', s: s.sidste_aar.flasker ? (s.koebt.flasker >= s.sidste_aar.flasker ? '+' : '') + K.n0(s.koebt.flasker - s.sidste_aar.flasker) + ' mod ' + (yy - 1) : '' },
-      { v: K.money(s.koebt.vaerdi_eur), l: 'Spenderet', s: s.koebt.gns_pris_eur ? 'gns. ' + K.money(s.koebt.gns_pris_eur) + ' pr. flaske' : '' },
+      { v: K.n0(s.koebt.flasker), l: 'Købte flasker', act: 'yr-buys', y: yy, s: s.sidste_aar.flasker ? (s.koebt.flasker >= s.sidste_aar.flasker ? '+' : '') + K.n0(s.koebt.flasker - s.sidste_aar.flasker) + ' mod ' + (yy - 1) : '' },
+      { v: K.money(s.koebt.vaerdi_eur), l: 'Spenderet', act: 'yr-buys', y: yy, s: s.koebt.gns_pris_eur ? 'gns. ' + K.money(s.koebt.gns_pris_eur) + ' pr. flaske' : '' },
       { v: K.n0(s.koebt.nye_producenter_antal), l: 'Nye producenter' },
-      { v: typeof s.drukket === 'object' ? K.n0(s.drukket.flasker) : '–', l: 'Drukket' }
+      { v: typeof s.drukket === 'object' ? K.n0(s.drukket.flasker) : '–', l: 'Drukket', act: typeof s.drukket === 'object' && s.drukket.flasker ? 'yr-drunk' : '', y: yy }
     ]) + P.yearCharts(yy);
   };
   h += '<div class="toolbar" style="flex-wrap:nowrap">' + U.yearSlider('yr_y', years.slice().reverse(), y, { play: false, frames: true, rerender: true }) + '</div>';
   h += '<div data-frames-of="yr_y">' + years.map(function (yy) { return '<div data-frame="' + yy + '"' + (yy === y ? '' : ' hidden') + '>' + block(yy) + '</div>'; }).join('') + '</div>';
   return h;
+};
+/* skuffe med alle køb i et år, nyeste først */
+P.showBuys = function (y) {
+  const ef = K.eventFilter(K.filters);
+  const list = A.db.purchases.filter(ef).filter(function (p) { return !isRest(p) && p.date.getFullYear() === y; }).sort(function (a, b) { return b.date - a.date; });
+  const tq = list.reduce(function (a, p) { return a + p.qty; }, 0), tv = list.reduce(function (a, p) { return a + p.qty * (p.price || 0); }, 0);
+  const now = new Date().getFullYear();
+  let rows = '';
+  list.forEach(function (p) {
+    const w = p.w;
+    rows += '<tr class="click" data-wine="' + e(w.id) + '"><td><b>' + e(w.producerRaw) + '</b> ' + e(w.label) + ' ' + (w.nv ? 'NV' : w.vintage) +
+      '<div class="faint" style="font-size:.8rem">' + e([w.regionDa, w.cls, p.store].filter(Boolean).join(' · ')) + '</div></td>' +
+      '<td class="r num" style="white-space:nowrap">' + K.date(p.date).replace(/ \d{4}$/, '') + '</td><td class="r num">' + p.qty + '</td><td class="r num" style="white-space:nowrap">' + (p.price > 0 ? K.money(p.price) : '–') + '</td></tr>';
+  });
+  A.drawer('<div class="eyebrow">Dit vinår</div><h2 style="margin:4px 0 10px">Købt i ' + y + '</h2>' +
+    '<p class="muted" style="margin:0 0 14px">' + K.n0(tq) + ' fl. · ' + K.n0(list.length) + ' køb · ' + K.money(tv) + (y === now ? ' · året er ikke slut' : '') + '</p>' +
+    (list.length ? '<div class="tw"><table class="dv sl"><thead><tr><th>Vin</th><th class="r">Dato</th><th class="r">Fl.</th><th class="r">Pr. fl.</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div class="empty">Ingen køb i ' + y + ' i udsnittet.</div>'));
 };
 P.yearCharts = function (y) {
   const ef = K.eventFilter(K.filters);
