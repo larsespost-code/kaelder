@@ -470,17 +470,19 @@ K.cloneFilters = function (f) {
   return o;
 };
 /** Tidsbaserede hændelser (køb/forbrug) filtreres på vinens egenskaber, ikke lokation. */
-K.eventFilter = function (f) {
+K.eventFilter = function (f, noLoc) {
   const g = K.cloneFilters(f);
   if (!K._locEvents) delete g.dims.location;
   const fn = K.filterFn(g);
-  return function (e) { return fn({ w: e.w, qty: e.qty, price: e.price || e.w.price || 0, ml: 750, loc: e.loc || '', store: e.store || '' }); };
+  // drukne flasker har ingen meningsfuld lokation (de flyttes typisk inden), så lokationsfilteret gælder kun køb
+  const h = K.cloneFilters(g); delete h.dims.location; const fnNoLoc = K.filterFn(h);
+  return function (e) { const it = { w: e.w, qty: e.qty, price: e.price || e.w.price || 0, ml: 750, loc: e.loc || '', store: e.store || '' }; return (e.reason !== undefined || noLoc ? fnNoLoc : fn)(it); };
 };
 
 /**
- * Køb har ingen lokation i CellarTracker. Hvert køb deles derfor op efter, hvor flaskerne er nu
- * (Inventory, samme købsdato først) eller blev drukket fra (Consumed, ældste køb først).
- * Flasker, der ikke kan spores, får tom lokation (»Ukendt lokation«). Drukne flasker arver forhandleren fra købet.
+ * Køb har ingen lokation i CellarTracker. Hvert køb deles derfor op efter, hvor flaskerne står nu
+ * (Inventory, samme købsdato først). Drukne flasker (Consumed, ældste køb først) og flasker, der ikke kan spores,
+ * får tom lokation, for kun den aktuelle lokation giver mening. Drukne flasker arver forhandleren fra købet.
  */
 K.allocLocations = function (db) {
   if (!db.purchases.length) return; // også hjælpe-opbygninger uden køb (katalog), som ikke må nulstille
@@ -499,7 +501,7 @@ K.allocLocations = function (db) {
     x.inv.forEach(function (s) { for (let i = x.p.length - 1; i >= 0 && s.qty > 0; i--) { const p = x.p[i]; if (p._cap > 0) { const n = Math.min(s.qty, p._cap); give(p, s.loc, n); s.qty -= n; } } });
     x.con.sort(function (a, b) { return a.date - b.date; }).forEach(function (c) {
       let q = c.qty;
-      [true, false].forEach(function (strict) { x.p.forEach(function (p) { if (q > 0 && p._cap > 0 && (!strict || p.date <= c.date)) { const n = Math.min(q, p._cap); give(p, c.loc || '', n); q -= n; if (!c.store) c.store = p.store; } }); });
+      [true, false].forEach(function (strict) { x.p.forEach(function (p) { if (q > 0 && p._cap > 0 && (!strict || p.date <= c.date)) { const n = Math.min(q, p._cap); give(p, '', n); q -= n; if (!c.store) c.store = p.store; } }); });
     });
   });
   const out = [];

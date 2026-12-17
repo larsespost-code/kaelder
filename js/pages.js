@@ -360,7 +360,7 @@ P.medVintage = function (items) {
 /* beholdning ved årets udgang pr. kategori (køb minus afgang), til hjul med årsslider */
 P.holdByYear = function (dim) {
   const db = A.db; if (!db.hasPurchases || !db.hasConsumed) return null;
-  const ef = K.eventFilter(K.filters), g = K.DIMS[dim].get;
+  const ef = K.eventFilter(K.filters, true), g = K.DIMS[dim].get;
   const d = new Map(); const add = function (y, k, q) { if (!d.has(y)) d.set(y, new Map()); const m = d.get(y); m.set(k, (m.get(k) || 0) + q); };
   db.purchases.filter(ef).forEach(function (p) { add(p.date.getFullYear(), g(evItem(p)), p.qty); });
   db.consumed.filter(ef).forEach(function (c) { add(c.date.getFullYear(), g(evItem(c)), -c.qty); });
@@ -674,7 +674,7 @@ P.udvMain = function () {
   // »Restaurant«-køb er typisk vine drukket ude; de påvirker kun visningen af årets køb, ikke beholdningen.
   const purAll = db.purchases.filter(ef);
   let pur = purAll;
-  const con = db.consumed.filter(ef);
+  let con = db.consumed.filter(ef);
   const persp = [];
   if (db.hasPurchases && db.hasConsumed) persp.push(['hold', 'Beholdning ved årets udgang']);
   if (db.hasPurchases) persp.push(['buy', 'Købt pr. år']);
@@ -684,6 +684,10 @@ P.udvMain = function () {
   let pv = ui('ud_p', persp[0][0]);
   if (!persp.some(function (x) { return x[0] === pv; })) pv = persp[0][0];
   if (pv === 'buy' && !inclR) pur = purAll.filter(function (p) { return !isR(p); });
+  // beholdning tilbage i tid kan ikke opgøres pr. lokation (flasker flyttes), så her ses der bort fra lokationen
+  const hasLocF = !!(K.filters.dims.location && K.filters.dims.location.vals.size);
+  if (pv === 'hold' && hasLocF) { const ef2 = K.eventFilter(K.filters, true); pur = db.purchases.filter(ef2); con = db.consumed.filter(ef2); }
+  const locNote = !hasLocF ? '' : pv === 'hold' ? 'Lokationsfilteret gælder ikke beholdningen tilbage i tid, fordi flasker flyttes mellem lokationer. Vælg »Nuværende flasker efter købsår« for at se det, der står på lokationen nu.' : pv === 'drunk' ? 'Lokationsfilteret gælder ikke drukne flasker.' : pv === 'buy' ? 'Med lokation valgt tælles kun købte flasker, der står på lokationen nu.' : '';
   const ev = function (e) { return { w: e.w, qty: e.qty, price: e.price || 0, ml: 750, loc: e.loc || '', store: e.store || '' }; };
   // Giver det valgte kun én kategori (fx filtreret på Hvid og fordelt på Farve), brydes der ned i den logiske underkategori.
   const distinct = function (d) { const g = K.DIMS[d].get, st = new Set(); pur.forEach(function (p) { st.add(g(ev(p))); }); A.view.forEach(function (i) { st.add(g(i)); }); return st.size; };
@@ -754,6 +758,7 @@ P.udvMain = function () {
     (dim === 'total' ? '' : U.numSlider('ud_n', 1, 15, n, 'Vis top')) +
  '</div>';
   if (autoNote) h += '<div class="note" style="margin:0 0 14px">' + e(autoNote) + '</div>';
+  if (locNote) h += '<div class="note" style="margin:0 0 14px">' + e(locNote) + '</div>';
   // 1: antal – én samlet graf, eller én lille graf pr. kategori med hver sin skala
   const series = shown.map(function (k, i) { return { name: nm(k), color: color(k, i), ys: years.map(function (y) { return val(y, k); }) }; });
   const vw = series.length > 1 ? ui('ud_v', 'samlet') : 'samlet';
@@ -888,7 +893,7 @@ P.udvMain = function () {
       { def: (prm === 'hold' ? 'Snit af alle flasker i kælderen ved årets udgang, efter deres købspris; kun flasker med registreret pris. Hver drukket flaske er fjernet fra det ældste køb af samme vin.' : 'Vægtet med antal flasker; kun køb med registreret pris' + (db.hasPurchases ? ', uden »Restaurant«' : ' (kun nuværende flasker)') + '.') + ' Tryk på knapperne for at vise eller skjule linjer: »Alle« er alle flasker samlet, de øvrige er vintyper.' }) + '</div>';
   }
   if (pv === 'hold') {
-    const recon = ytot(nowY), actual = K.sum(A.view);
+    const recon = ytot(nowY), actual = hasLocF ? (function () { const f = K.cloneFilters(K.filters); delete f.dims.location; return K.sum(A.all.filter(K.filterFn(f))); })() : K.sum(A.view);
     h += '<div class="note" style="margin-top:14px">Beholdningen er regnet ud som køb minus afgang år for år. ' + (Math.abs(recon - actual) > 2 ? 'Udregningen giver ' + K.n0(recon) + ' fl. i dag, mens kælderen faktisk har ' + K.n0(actual) + ' fl. Forskellen skyldes typisk flasker uden registreret køb eller afgang.' : 'Den stemmer med den faktiske beholdning i dag (' + K.n0(actual) + ' fl.).') + '</div>';
   } else if (pv === 'have') {
     h += '<div class="note" style="margin-top:14px">Viser kun de flasker, du har nu, fordelt på det år de blev købt. Drukket indgår ikke. Med CellarTrackers forbrugsdata (Consumed) kan dashboardet vise den faktiske beholdning år for år.</div>';
@@ -1418,7 +1423,7 @@ P.oftest = function () {
 /* ---------------------------------------------------------------- drukne vine: nyeste først, år for år, med søgning */
 P.drunkList = function () {
   const ef = K.eventFilter(K.filters); const lf = K.filters.dims.location;
-  return A.db.consumed.filter(ef).filter(function (c) { if (!lf) return true; const hs = lf.vals.has(c.loc); return lf.mode === 'out' ? !hs : hs; })
+  return A.db.consumed.filter(ef)
     .slice().sort(function (a, b) { return b.date - a.date; });
 };
 P.drukket = function () {
@@ -1535,14 +1540,14 @@ P.anaCompute = function () {
   const wd = new Array(7).fill(0); con.forEach(function (c) { wd[(c.date.getDay() + 6) % 7] += c.qty; });
   const mB = new Array(12).fill(0), mD = new Array(12).fill(0); pur.forEach(function (p) { mB[p.date.getMonth()] += p.qty; }); con.forEach(function (c) { mD[c.date.getMonth()] += c.qty; });
   const full = per.filter(function (r) { return !r.part; }).slice(-3);
-  // forbrugstempo til »Kælderen rækker«: er der valgt lokationer, tælles kun flasker taget fra dem (CellarTracker registrerer lokationen på drukne flasker)
+  // forbrugstempo til »Kælderen rækker«: alt drukket (lokationen på drukne flasker siger ikke noget)
   const lf = K.filters.dims.location;
-  const conL = lf ? con.filter(function (c) { const has = lf.vals.has(c.loc); return lf.mode === 'out' ? !has : has; }) : con;
+  const conL = con;
   const fy = full.map(function (r) { return r.y; });
   const rate = fy.length ? conL.filter(function (c) { return fy.indexOf(c.date.getFullYear()) >= 0; }).reduce(function (a, c) { return a + c.qty; }, 0) / fy.length : 0;
   const rateYears = fy.length ? fy[0] + (fy.length > 1 ? '–' + fy[fy.length - 1] : '') : '';
   const stock = K.sum(A.view);
-  return { per: per, wd: wd, mB: mB, mD: mD, rate: rate, rateYears: rateYears, locOnly: !!lf, stock: stock, held: held, hasCon: con.length > 0, pur: pur, con: con };
+  return { per: per, wd: wd, mB: mB, mD: mD, rate: rate, rateYears: rateYears, locOnly: false, stock: stock, held: held, hasCon: con.length > 0, pur: pur, con: con };
 };
 /* Sæsonen: en drejeknap til månederne (året er cyklisk), og hvad du køber og drikker i den valgte måned */
 P.seasonDial = function (R) {
