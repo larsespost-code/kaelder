@@ -294,6 +294,7 @@ K.build = function (tables, extras) {
       db.consumed.push({ w: w, date: d, qty: K.num(pick(r, ['Quantity'])) || 1, price: K.num(pick(r, ['Price'])) || 0, loc: pick(r, ['Location']) || '', reason: reason, drunk: /drank|drunk|drukket|consumed/i.test(reason) || reason === 'Ukendt' });
     });
   }
+  K.allocLocations(db);
   if (tables.Notes) {
     const no = K.csvObjects(tables.Notes);
     db.cols.Notes = no.header; db.tables.Notes = no.rows.length;
@@ -470,9 +471,52 @@ K.cloneFilters = function (f) {
 };
 /** Tidsbaserede hændelser (køb/forbrug) filtreres på vinens egenskaber, ikke lokation. */
 K.eventFilter = function (f) {
-  const g = K.cloneFilters(f); delete g.dims.location; delete g.dims.store;
+  const g = K.cloneFilters(f);
+  if (!K._locEvents) delete g.dims.location;
   const fn = K.filterFn(g);
-  return function (e) { return fn({ w: e.w, qty: e.qty, price: e.price || e.w.price || 0, ml: 750, loc: '', store: e.store || '' }); };
+  return function (e) { return fn({ w: e.w, qty: e.qty, price: e.price || e.w.price || 0, ml: 750, loc: e.loc || '', store: e.store || '' }); };
+};
+
+/**
+ * Køb har ingen lokation i CellarTracker. Hvert køb deles derfor op efter, hvor flaskerne er nu
+ * (Inventory, samme købsdato først) eller blev drukket fra (Consumed, ældste køb først).
+ * Flasker, der ikke kan spores, får tom lokation (»Ukendt lokation«). Drukne flasker arver forhandleren fra købet.
+ */
+K.allocLocations = function (db) {
+  if (!db.purchases.length) return; // også hjælpe-opbygninger uden køb (katalog), som ikke må nulstille
+  K._locEvents = false;
+  if (!db.hasLoc || !db.bottleLevel) return;
+  const byW = new Map();
+  const g = function (id) { if (!byW.has(id)) byW.set(id, { p: [], inv: [], con: [] }); return byW.get(id); };
+  db.purchases.forEach(function (p, i) { p.pid = i; p._cap = p.qty; p._locs = new Map(); g(p.w.id).p.push(p); });
+  db.items.forEach(function (i) { if (byW.has(i.w.id)) byW.get(i.w.id).inv.push({ loc: i.loc || '', qty: i.qty, d: i.pdate }); });
+  db.consumed.forEach(function (c) { if (byW.has(c.w.id)) byW.get(c.w.id).con.push(c); });
+  const day = function (d) { return d ? d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate() : -1; };
+  const give = function (p, loc, n) { p._locs.set(loc, (p._locs.get(loc) || 0) + n); p._cap -= n; };
+  byW.forEach(function (x) {
+    x.p.sort(function (a, b) { return a.date - b.date; });
+    x.inv.forEach(function (s) { x.p.forEach(function (p) { if (s.qty > 0 && p._cap > 0 && day(p.date) === day(s.d)) { const n = Math.min(s.qty, p._cap); give(p, s.loc, n); s.qty -= n; } }); });
+    x.inv.forEach(function (s) { for (let i = x.p.length - 1; i >= 0 && s.qty > 0; i--) { const p = x.p[i]; if (p._cap > 0) { const n = Math.min(s.qty, p._cap); give(p, s.loc, n); s.qty -= n; } } });
+    x.con.sort(function (a, b) { return a.date - b.date; }).forEach(function (c) {
+      let q = c.qty;
+      [true, false].forEach(function (strict) { x.p.forEach(function (p) { if (q > 0 && p._cap > 0 && (!strict || p.date <= c.date)) { const n = Math.min(q, p._cap); give(p, c.loc || '', n); q -= n; if (!c.store) c.store = p.store; } }); });
+    });
+  });
+  const out = [];
+  db.purchases.forEach(function (p) {
+    if (p._cap > 0) p._locs.set('', (p._locs.get('') || 0) + p._cap);
+    let first = true;
+    p._locs.forEach(function (n, loc) { if (n <= 0) return; out.push(Object.assign({}, p, { qty: n, loc: loc, rem: first ? p.rem : 0 })); first = false; });
+    delete p._cap; delete p._locs;
+  });
+  out.forEach(function (p) { delete p._cap; delete p._locs; });
+  db.purchases = out; K._locEvents = true;
+};
+/* dele af samme køb (efter lokation) lagt sammen igen, til lister over køb */
+K.mergeBuys = function (list) {
+  const m = new Map(), out = [];
+  list.forEach(function (p) { const k = p.pid === undefined ? out.length + '#' : p.pid; if (m.has(k)) m.get(k).qty += p.qty; else { const c = Object.assign({}, p); m.set(k, c); out.push(c); } });
+  return out;
 };
 
 /* ---------------------------------------------------------------- historik */
@@ -489,7 +533,7 @@ K.snapshotItems = function (snap, db, catalog) {
       if (w) db.wines.set(r[0], Object.assign(w, { gone: true }));
     }
     if (!w) return;
-    out.push({ w: w, qty: r[2], size: r[1], ml: K.sizeMl(r[1]), price: r[3] || 0, loc: '', store: '' });
+    out.push({ w: w, qty: r[2], size: r[1], ml: K.sizeMl(r[1]), price: r[3] || 0, loc: '', store: '', snap: true });
   });
   return out;
 };

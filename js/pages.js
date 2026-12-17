@@ -482,7 +482,7 @@ P.purchaseTrends = function (pur) {
   const byY = new Map(years.map(function (y) { return [y, []]; }));
   pur.forEach(function (p) { byY.get(yearOf(p.date)).push(p); });
   const get = K.DIMS[dim].get;
-  const ev = function (p) { return { w: p.w, qty: p.qty, price: p.price || p.w.price || 0, ml: 750, loc: '', store: p.store }; };
+  const ev = function (p) { return { w: p.w, qty: p.qty, price: p.price || p.w.price || 0, ml: 750, loc: p.loc || '', store: p.store }; };
   const tot = new Map(); pur.forEach(function (p) { const k = get(ev(p)); tot.set(k, (tot.get(k) || 0) + p.qty); });
   const keys = Array.from(tot).sort(function (a, b) { return b[1] - a[1]; }).map(function (x) { return x[0]; });
   const n = +ui('tr_n', 5);
@@ -553,7 +553,7 @@ P.consumption = function (con, pur) {
     const yr = ui('co_y', 'all');
     const inY = function (x) { return yr === 'all' || yearOf(x.date) === +yr; };
     const g = new Map(); const get = K.DIMS[dim].get;
-    const ev = function (p) { return { w: p.w, qty: p.qty, price: 0, ml: 750, loc: '', store: p.store || '' }; };
+    const ev = function (p) { return { w: p.w, qty: p.qty, price: 0, ml: 750, loc: p.loc || '', store: p.store || '' }; };
     pur.filter(inY).forEach(function (p) { const k = get(ev(p)); const o = g.get(k) || { b: 0, d: 0 }; o.b += p.qty; g.set(k, o); });
     drunk.filter(inY).forEach(function (c) { const k = get(ev(c)); const o = g.get(k) || { b: 0, d: 0 }; o.d += c.qty; g.set(k, o); });
     const rows = Array.from(g).sort(function (a, b) { return (b[1].b + b[1].d) - (a[1].b + a[1].d); }).slice(0, 20);
@@ -570,7 +570,9 @@ P.observed = function () {
   if (hist.length < 2) return h + '<div class="note">' + (hist.length ? 'Første observation er gemt ' + K.date(hist[0].d, true) + '. Udviklingen vises, når beholdningen har ændret sig ved en senere import.' : 'Ingen observationer endnu. De starter ved første godkendte import eller synkronisering.') + '</div>';
   const dim = ui('ob_d', 'color'), m = ui('ob_m', 'bottles');
   const snaps = hist.map(function (s) { return { d: s.d, items: K.snapshotItems(s, A.db, A.catalog) }; });
-  const fn = K.filterFn(Object.assign(K.cloneFilters(K.filters), {}));
+  const ofl = K.cloneFilters(K.filters); const obLoc = !!ofl.dims.location; delete ofl.dims.location; delete ofl.dims.store;
+  const fn = K.filterFn(ofl);
+  if (obLoc) h += '<div class="note" style="margin:0 0 14px">Observationerne gemmer ikke lokation, så lokationsfilteret gælder ikke her.</div>';
   snaps.forEach(function (s) { s.items = s.items.filter(fn); });
   const xs = snaps.map(function (s) { return K.date(s.d); });
   const all = [].concat.apply([], snaps.map(function (s) { return s.items; }));
@@ -596,7 +598,7 @@ P.historyFor = function (it, dim, key) {
   if (!A.db.hasPurchases) return '';
   const get = K.DIMS[dim].get; const ef = K.eventFilter(K.filters);
   const all = A.db.purchases.filter(ef);
-  const mine = all.filter(function (p) { return get({ w: p.w, qty: p.qty, price: 0, ml: 750, loc: '', store: p.store || '' }) === key; });
+  const mine = all.filter(function (p) { return get({ w: p.w, qty: p.qty, price: 0, ml: 750, loc: p.loc || '', store: p.store || '' }) === key; });
   if (!mine.length) return '';
   const years = P.years(all);
   const share = years.map(function (y) { const t = all.filter(function (p) { return yearOf(p.date) === y; }).reduce(function (a, p) { return a + p.qty; }, 0); const m = mine.filter(function (p) { return yearOf(p.date) === y; }).reduce(function (a, p) { return a + p.qty; }, 0); return t ? m / t : null; });
@@ -682,7 +684,7 @@ P.udvMain = function () {
   let pv = ui('ud_p', persp[0][0]);
   if (!persp.some(function (x) { return x[0] === pv; })) pv = persp[0][0];
   if (pv === 'buy' && !inclR) pur = purAll.filter(function (p) { return !isR(p); });
-  const ev = function (e) { return { w: e.w, qty: e.qty, price: e.price || 0, ml: 750, loc: '', store: e.store || '' }; };
+  const ev = function (e) { return { w: e.w, qty: e.qty, price: e.price || 0, ml: 750, loc: e.loc || '', store: e.store || '' }; };
   // Giver det valgte kun én kategori (fx filtreret på Hvid og fordelt på Farve), brydes der ned i den logiske underkategori.
   const distinct = function (d) { const g = K.DIMS[d].get, st = new Set(); pur.forEach(function (p) { st.add(g(ev(p))); }); A.view.forEach(function (i) { st.add(g(i)); }); return st.size; };
   const SUBDIM = { color: ['grape', 'region', 'producer'], cls: ['grape', 'region', 'producer'], country: ['region', 'appellation', 'producer'], region: ['subregion', 'appellation', 'producer', 'grape'], grape: ['region', 'producer'], producer: ['region', 'grape'], store: ['producer', 'region'] };
@@ -952,7 +954,7 @@ P.forhandlere = function () {
 };
 P.showStore = function (st) {
   const ef = K.eventFilter(K.filters);
-  const buys = A.db.purchases.filter(ef).filter(function (p) { return p.store === st; }).sort(function (a, b) { return b.date - a.date; });
+  const buys = K.mergeBuys(A.db.purchases.filter(ef).filter(function (p) { return p.store === st; })).sort(function (a, b) { return b.date - a.date; });
   const now = A.view.filter(function (i) { return i.store === st; });
   const tq = buys.reduce(function (a, p) { return a + p.qty; }, 0), tv = buys.reduce(function (a, p) { return a + p.qty * (p.price || 0); }, 0);
   let h = '<div class="eyebrow">Forhandler</div><h2 style="margin:4px 0 4px">' + e(st) + '</h2><p class="muted" style="margin:0 0 16px">' + K.n0(tq) + ' fl. købt · ' + K.money(tv) + ' spenderet · ' + K.n0(K.sum(now)) + ' fl. i kælderen nu</p>';
@@ -1111,7 +1113,7 @@ P.vinkort = function () {
   const priv = ui('wl_priv', 'guest');
   const filtered = !custom && K.activeFilterCount() > 0;
   const scopeText = custom ? (A.route.title || 'Udvalgt udsnit') : filtered ? P.filterDesc() : 'Hele samlingen';
-  let h = '<div class="noprint">' + head('Vinkort', 'Vintype › land og region › producent › vin, med antal flasker. Udskriv eller gem som PDF fra browseren.',
+  let h = '<div class="noprint">' + head('Vinkort', 'Vintype › land og region › producent › årgang, billigste først inden for samme årgang. Udskriv eller gem som PDF fra browseren.',
     '<button class="btn pri" data-act="print">Udskriv / gem som PDF</button>') + (A.src.mode === 'demo' ? '<div class="note" style="margin-bottom:12px">I forhåndsvisningen kan browseren ikke udskrive. Det virker i den installerede version.</div>' : '') +
     (custom ? '<div class="note" style="margin-bottom:12px">Vinkort over <b>' + e(scopeText) + '</b>. <button class="link" data-act="wl-clear">Vis hele samlingen</button></div>' :
       filtered ? '<div class="note" style="margin-bottom:12px">Vinkortet viser kun det, der passer til dine filtre: <b>' + e(scopeText) + '</b>. <button class="link" data-unf="#all">Nulstil filtrene</button> for hele samlingen.</div>' : '') +
@@ -1132,8 +1134,9 @@ P.wineList = function (items, opts) {
   const lines = new Map();
   items.forEach(function (i) {
     const k = i.w.id + '|' + i.ml;
-    if (!lines.has(k)) lines.set(k, { w: i.w, ml: i.ml, qty: 0, price: i.price, locs: {} });
+    if (!lines.has(k)) lines.set(k, { w: i.w, ml: i.ml, qty: 0, price: 0, pq: 0, pv: 0, locs: {} });
     const l = lines.get(k); l.qty += i.qty; if (i.loc) l.locs[i.loc] = (l.locs[i.loc] || 0) + i.qty;
+    if (i.price > 0) { l.pq += i.qty; l.pv += i.qty * i.price; l.price = l.pv / l.pq; }
   });
   const sec = new Map();
   lines.forEach(function (l) {
@@ -1157,7 +1160,7 @@ P.wineList = function (items, opts) {
         const pm = new Map();
         rm.get(r).forEach(function (l) { if (!pm.has(l.w.producerRaw)) pm.set(l.w.producerRaw, []); pm.get(l.w.producerRaw).push(l); });
         Array.from(pm.keys()).sort(cmp).forEach(function (pn) {
-          const ls = pm.get(pn).sort(function (a, b) { return (a.w.nv ? -1 : b.w.nv ? 1 : a.w.vintage - b.w.vintage) || cmp(a.w.label, b.w.label) || a.ml - b.ml; });
+          const ls = pm.get(pn).sort(function (a, b) { return (a.w.nv === b.w.nv ? (a.w.nv ? 0 : a.w.vintage - b.w.vintage) : a.w.nv ? -1 : 1) || ((a.price > 0 ? a.price : 1e9) - (b.price > 0 ? b.price : 1e9)) || cmp(a.w.label, b.w.label) || a.ml - b.ml; });
           h += '<div class="wl-prod"><h4>' + e(pn) + '</h4>' + ls.map(function (l) {
             const grape = l.w.varietal && l.w.varietal !== K.UNKNOWN ? l.w.varietal : l.w.master;
             return '<div class="wl-line' + (opts.priv ? ' priv' : '') + '" data-wine="' + e(l.w.id) + '"><span class="yr">' + (l.w.nv ? 'NV' : l.w.vintage) + '</span>' +
@@ -1232,7 +1235,7 @@ P.sourceMatrix = function () {
   return '<div class="tw"><table><thead><tr><th>CT-tabel</th><th>Status</th><th>Gør muligt</th></tr></thead><tbody>' +
     row('List (beholdning)', !!db.tables.List, db.tables.List ? db.tables.List + ' rækker' : 'mangler', 'Alt grundlæggende') +
     row('Inventory (flasker)', db.bottleLevel, db.bottleLevel ? db.tables.Inventory + ' flasker' : db.tables.Inventory ? 'indlæst, men stemmer ikke' : 'ikke indlæst', 'Lokation, bin, weekendvine') +
-    row('Purchase (køb)', db.hasPurchases, db.hasPurchases ? db.purchases.length + ' køb' : 'ikke indlæst', 'Købshistorik og forhandlere') +
+    row('Purchase (køb)', db.hasPurchases, db.hasPurchases ? (db.tables.Purchase || db.purchases.length) + ' køb' : 'ikke indlæst', 'Købshistorik og forhandlere') +
     row('Consumed (afgang)', db.hasConsumed, db.hasConsumed ? db.consumed.length + ' hændelser' : 'ikke indlæst', 'Forbrug, køb mod drukket') +
     row('Notes (smagninger)', db.notes.length > 0, db.notes.length ? db.notes.length + ' scores' : 'ingen scores', 'Egne scores (senere)') +
     '</tbody></table></div>' + (db.warnings.length ? '<div class="note warn" style="margin-top:10px">' + e(db.warnings.join(' ')) + '</div>' : '') +
@@ -1494,7 +1497,7 @@ P.after = function () {
 /* ================================================================ AI: Spørg kælderen, Analyse, Dit vinår */
 
 const isRest = function (p) { return /^restaurant$/i.test(p.store || ''); };
-const evItem = function (e) { return { w: e.w, qty: e.qty, price: e.price || 0, ml: 750, loc: '', store: e.store || '' }; };
+const evItem = function (e) { return { w: e.w, qty: e.qty, price: e.price || 0, ml: 750, loc: e.loc || '', store: e.store || '' }; };
 const r1 = function (v) { return Math.round(v * 10) / 10; };
 
 
@@ -1715,7 +1718,7 @@ P.vinaar = function () {
 /* skuffe med alle køb i et år, nyeste først */
 P.showBuys = function (y) {
   const ef = K.eventFilter(K.filters);
-  const list = A.db.purchases.filter(ef).filter(function (p) { return !isRest(p) && p.date.getFullYear() === y; }).sort(function (a, b) { return b.date - a.date; });
+  const list = K.mergeBuys(A.db.purchases.filter(ef).filter(function (p) { return !isRest(p) && p.date.getFullYear() === y; })).sort(function (a, b) { return b.date - a.date; });
   const tq = list.reduce(function (a, p) { return a + p.qty; }, 0), tv = list.reduce(function (a, p) { return a + p.qty * (p.price || 0); }, 0);
   const now = new Date().getFullYear();
   let rows = '';
