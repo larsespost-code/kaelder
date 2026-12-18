@@ -120,10 +120,11 @@ P.locChips = function (title) {
     '<div class="faint" style="font-size:.8rem;margin:-2px 0 10px">' + (cur.size > 1 ? K.n0(K.sum(A.view)) + ' fl. på ' + cur.size + ' lokationer valgt. ' : '') + 'Tryk på flere lokationer for at lægge dem sammen.</div>';
 };
 P.samling = function () {
-  const opts = [['kaelder', 'Kælderen']].concat(A.db.bottleLevel ? [['glemte', 'Støvsamlere']] : [], A.db.hasConsumed ? [['drukket', 'Drukket'], ['oftest', 'Favoritter']] : []);
+  const mvN = P.mvCount();
+  const opts = [['kaelder', 'Kælderen']].concat(A.db.bottleLevel ? [['glemte', 'Støvsamlere']] : [], A.db.hasConsumed ? [['drukket', 'Drukket'], ['oftest', 'Favoritter']] : [], P.mvOk() ? [['flyt', 'Flyt' + (mvN ? ' · ' + mvN : '')]] : []);
   let sm = ui('sm', 'kaelder'); if (!opts.some(function (o) { return o[0] === sm; })) sm = 'kaelder';
   const nav = opts.length > 1 ? subnav('sm', opts, 'kaelder') : '';
-  return nav + (sm === 'drukket' ? P.drukket() : sm === 'oftest' ? P.oftest() : sm === 'glemte' ? P.glemte() : P.samlingNu());
+  return nav + (sm === 'flyt' ? P.flyt() : sm === 'drukket' ? P.drukket() : sm === 'oftest' ? P.oftest() : sm === 'glemte' ? P.glemte() : P.samlingNu());
 };
 P.samlingNu = function () {
   let h = head('Min samling', filterNote(),
@@ -1291,6 +1292,15 @@ P.act = function (act, t, ev) {
     case 'wl-view': A.go('vinkort'); break;
     case 'wl-clear': A.route = { page: 'vinkort' }; A.render(); break;
     case 'print': window.print(); break;
+    case 'mv-box': { const pl = P.mvPlan(); const k = t.dataset.key, i = +t.dataset.k; const en = pl.sel[k]; const cur = en ? en.n : 0; const n = cur >= i ? i - 1 : i;
+      if (n <= 0) delete pl.sel[k]; else if (en) en.n = n; else { const x = P.mvKeyParts(k); pl.sel[k] = { n: n, toBase: P.mvQty(x.to, x.id, x.ml) }; }
+      P.mvSave(pl); A.render(); } break;
+    case 'mv-del': { const pl = P.mvPlan(); delete pl.sel[t.dataset.key]; P.mvSave(pl); A.render(); } break;
+    case 'mv-swap': { const pl = P.mvPlan(); const a = pl.a; pl.a = pl.b; pl.b = a; P.mvSave(pl); A.render(); } break;
+    case 'mv-side': if (t.tagName === 'SELECT') { const pl = P.mvPlan(); pl[t.dataset.side] = t.value; if (pl.a === pl.b) pl[t.dataset.side === 'a' ? 'b' : 'a'] = P.mvSides().map(function (o) { return o[0]; }).find(function (v) { return v !== t.value; }); P.mvSave(pl); A.render(); } break;
+    case 'mv-clear': { if (!confirm(t.dataset.done ? 'Fjern de flytninger, der er gennemført?' : 'Ryd hele flytteplanen?')) break; const pl = P.mvPlan(); Object.keys(pl.sel).forEach(function (k) { if (!t.dataset.done || P.mvDone(k, pl.sel[k])) delete pl.sel[k]; }); P.mvSave(pl); A.render(); } break;
+    case 'mv-copy': { const txt = P.mvText(); const ok = function () { t.textContent = 'Kopieret ✓'; setTimeout(function () { t.textContent = 'Kopiér listen'; }, 1800); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, function () { P.mvCopyFallback(txt); ok(); }); else { P.mvCopyFallback(txt); ok(); } } break;
     case 'cmp': {
       const ns = t.dataset.ns; const boxes = document.querySelectorAll('[data-act="cmp"][data-ns="' + ns + '"]');
       const vals = []; boxes.forEach(function (b) { if (b.checked) vals.push(b.value); });
@@ -1471,6 +1481,13 @@ P.after = function () {
   }
   const oa = document.querySelector('[data-act-sel="of-add"]');
   if (oa) oa.addEventListener('change', function () { if (!oa.value) return; const key = 'of_sel_' + ui('of_d', 'cuvee'); const cur = (A.ui[key] || []).slice(); if (cur.indexOf(oa.value) < 0) cur.push(oa.value); A.ui[key] = cur; A.render(); });
+  const mq = document.getElementById('mv-q');
+  if (mq) {
+    const mclr = document.getElementById('mv-clear');
+    const mupd = function () { A.ui.mvq = mq.value; if (mclr) mclr.hidden = !mq.value; document.getElementById('mv-cols').innerHTML = P.mvCols(); };
+    mq.addEventListener('input', mupd);
+    if (mclr) mclr.addEventListener('click', function () { mq.value = ''; mupd(); mq.focus(); });
+  }
   const dq = document.getElementById('drukket-q');
   if (dq) {
     const dclr = document.getElementById('drukket-clear');
@@ -1763,4 +1780,103 @@ P.yearCharts = function (y) {
     out.push(panel('Det drak du mest af', '<div style="display:grid;gap:6px">' + topW.map(function (l) { const w = l[0].w; return '<button type="button" class="link" style="text-align:left" data-wine="' + e(w.id) + '"><b>' + e(w.producerRaw) + '</b> ' + e(w.label) + ' ' + (w.nv ? 'NV' : w.vintage) + ' <span class="faint">· ' + K.sum(l) + ' fl.</span></button>'; }).join('') + '</div>'));
   }
   return '<div class="grid g2 section" style="margin-top:16px">' + out.join('') + '</div>';
+};
+
+
+/* ================================================================ FLYTTEPLAN: hvad skal flyttes mellem to lokationer (fx Weekend og Bunkeren) */
+P.mvWk = function () { return (K.settings().weekendLocations || []).filter(function (l) { return A.db.locations.indexOf(l) >= 0; }); };
+P.mvSides = function () { const wk = P.mvWk(); return (wk.length ? [['#wk', 'Weekend']] : []).concat(A.db.locations.filter(Boolean).map(function (l) { return [l, l]; })); };
+P.mvOk = function () { return A.db.hasLoc && A.db.bottleLevel && A.db.locations.filter(Boolean).length >= 2; };
+P.mvName = function (side) { return side === '#wk' ? 'Weekend' : side; };
+P.mvLocs = function (side) { return side === '#wk' ? P.mvWk() : [side]; };
+P.mvPlan = function () {
+  const pl = K.store.get('moveplan', null) || {};
+  const sides = P.mvSides().map(function (o) { return o[0]; });
+  if (sides.indexOf(pl.a) < 0) pl.a = sides[0];
+  if (sides.indexOf(pl.b) < 0 || pl.b === pl.a) pl.b = sides.indexOf('Bunkeren') >= 0 && pl.a !== 'Bunkeren' ? 'Bunkeren' : sides.find(function (v) { return v !== pl.a && (pl.a !== '#wk' || P.mvWk().indexOf(v) < 0); }) || sides[1];
+  pl.sel = pl.sel || {};
+  return pl;
+};
+P.mvSave = function (pl) { pl.ts = Date.now(); K.store.set('moveplan', pl); A.pushSoon(); };
+P.mvKey = function (from, to, id, ml) { return from + '>' + to + '|' + id + '|' + ml; };
+P.mvKeyParts = function (k) { const i = k.indexOf('|'), ft = k.slice(0, i).split('>'), r = k.slice(i + 1), j = r.lastIndexOf('|'); return { from: ft[0], to: ft[1], id: r.slice(0, j), ml: +r.slice(j + 1) }; };
+P.mvQty = function (side, id, ml) { const ls = P.mvLocs(side); return A.all.filter(function (i) { return i.w.id === id && i.ml === ml && ls.indexOf(i.loc) >= 0; }).reduce(function (a, i) { return a + i.qty; }, 0); };
+/* gennemført, når modtagersiden har fået mindst det antal flasker, der var planlagt */
+P.mvDone = function (k, en) { const x = P.mvKeyParts(k); return P.mvQty(x.to, x.id, x.ml) >= (en.toBase || 0) + en.n; };
+P.mvCount = function () { if (!P.mvOk()) return 0; const pl = K.store.get('moveplan', null); if (!pl || !pl.sel) return 0; return Object.keys(pl.sel).reduce(function (a, k) { return a + (P.mvDone(k, pl.sel[k]) ? 0 : pl.sel[k].n); }, 0); };
+P.mvWineName = function (id) { const w = A.db.wines.get(id); return w ? w.producerRaw + ' ' + w.label + ' ' + (w.nv ? 'NV' : w.vintage) : 'Ukendt vin'; };
+P.mvGroups = function (pl) {
+  const g = new Map();
+  Object.keys(pl.sel).forEach(function (k) { const x = P.mvKeyParts(k), gk = x.from + '>' + x.to; if (!g.has(gk)) g.set(gk, { from: x.from, to: x.to, rows: [] }); g.get(gk).rows.push({ k: k, x: x, en: pl.sel[k], done: P.mvDone(k, pl.sel[k]) }); });
+  g.forEach(function (v) { v.rows.sort(function (a, b) { return P.mvWineName(a.x.id).localeCompare(P.mvWineName(b.x.id), 'da'); }); });
+  return Array.from(g.values());
+};
+P.mvText = function () {
+  const pl = P.mvPlan(); const out = [];
+  P.mvGroups(pl).forEach(function (gr) {
+    const rows = gr.rows.filter(function (r) { return !r.done; }); if (!rows.length) return;
+    const n = rows.reduce(function (a, r) { return a + r.en.n; }, 0);
+    out.push('Fra ' + P.mvName(gr.from) + ' til ' + P.mvName(gr.to) + ' (' + n + ' fl.)');
+    rows.forEach(function (r) { const fl = P.mvLocs(gr.from).length > 1 ? P.mvWhere(gr.from, r.x.id, r.x.ml) : ''; out.push('- ' + P.mvWineName(r.x.id) + (r.x.ml !== 750 ? ' ' + K.sizeLabel(r.x.ml) : '') + ' (' + r.en.n + ' fl.)' + (fl ? ' · ' + fl : '')); });
+    out.push('');
+  });
+  return out.join('\n').trim();
+};
+P.mvWhere = function (side, id, ml) { const ls = P.mvLocs(side), m = {}; A.all.forEach(function (i) { if (i.w.id === id && i.ml === ml && ls.indexOf(i.loc) >= 0) m[i.loc] = (m[i.loc] || 0) + i.qty; }); const ks = Object.keys(m); return ks.length ? 'fra ' + (ks.length === 1 ? ks[0] : ks.map(function (l) { return l + ' ' + m[l]; }).join(', ')) : ''; };
+P.mvCopyFallback = function (txt) { const ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (x) { /* */ } ta.remove(); };
+P.mvCol = function (pl, from, to, words) {
+  const ls = P.mvLocs(from);
+  const f = K.cloneFilters(K.filters); delete f.dims.location; const fn = K.filterFn(f);
+  const lines = new Map();
+  A.all.forEach(function (i) {
+    if (ls.indexOf(i.loc) < 0 || !fn(i)) return;
+    if (words.length && !words.every(function (w) { return i.w.search.indexOf(w) >= 0; })) return;
+    const k = i.w.id + '|' + i.ml;
+    if (!lines.has(k)) lines.set(k, { w: i.w, ml: i.ml, qty: 0, pq: 0, pv: 0, locs: {} });
+    const l = lines.get(k); l.qty += i.qty; l.locs[i.loc] = (l.locs[i.loc] || 0) + i.qty; if (i.price > 0) { l.pq += i.qty; l.pv += i.qty * i.price; }
+  });
+  const arr = Array.from(lines.values()).sort(function (a, b) { return a.w.producerRaw.localeCompare(b.w.producerRaw, 'da') || (a.w.nv === b.w.nv ? (a.w.nv ? 0 : a.w.vintage - b.w.vintage) : a.w.nv ? -1 : 1) || ((a.pq ? a.pv / a.pq : 1e9) - (b.pq ? b.pv / b.pq : 1e9)) || a.w.label.localeCompare(b.w.label, 'da'); });
+  const tq = arr.reduce(function (a, l) { return a + l.qty; }, 0);
+  let sumSel = 0;
+  const rows = arr.map(function (l) {
+    const key = P.mvKey(from, to, l.w.id, l.ml); const en = pl.sel[key]; const n = en ? Math.min(en.n, l.qty) : 0; sumSel += n;
+    let boxes = '';
+    for (let k = 1; k <= l.qty; k++) boxes += '<button type="button" class="mvb' + (k <= n ? ' on' : '') + '" data-act="mv-box" data-key="' + e(key) + '" data-k="' + k + '" aria-label="Flyt ' + k + ' fl." aria-pressed="' + (k <= n) + '"></button>';
+    const sub = [l.w.regionDa, l.w.cls, l.pq ? K.money(l.pv / l.pq) : '', ls.length > 1 ? Object.keys(l.locs).map(function (x) { return x + ' ' + l.locs[x]; }).join(', ') : ''].filter(Boolean).join(' · ');
+    return '<div class="mvrow' + (n ? ' sel' : '') + '"><div class="mvt"><b>' + e(l.w.producerRaw) + '</b> ' + e(l.w.label) + ' ' + (l.w.nv ? 'NV' : l.w.vintage) + (l.ml !== 750 ? ' <span class="faint">' + K.sizeLabel(l.ml) + '</span>' : '') +
+      '<div class="faint" style="font-size:.8rem">' + e(sub) + '</div></div><div class="mvbs">' + boxes + '</div></div>';
+  }).join('');
+  return '<div class="mvhead"><b>' + e(P.mvName(from)) + '</b> <span class="faint">' + K.n0(tq) + ' fl.' + (sumSel ? ' · ' + sumSel + ' valgt til ' + e(P.mvName(to)) : '') + '</span></div>' +
+    (rows || '<div class="empty">Ingen flasker' + (words.length ? ' matcher søgningen' : '') + '.</div>');
+};
+P.flyt = function () {
+  const pl = P.mvPlan();
+  let h = head('Flytteplan', 'Sæt flueben ved de flasker, du vil flytte. Én boks pr. flaske. Planen gemmes, og når flytningen er registreret i CellarTracker, krydses den af her ved næste synkronisering. ' + filterNote());
+  const sides = P.mvSides();
+  const mvSel = function (side, cur) { return '<select data-act="mv-side" data-side="' + side + '" aria-label="Side ' + side.toUpperCase() + '">' + sides.map(function (o) { return '<option value="' + e(o[0]) + '"' + (o[0] === cur ? ' selected' : '') + '>' + e(o[1]) + '</option>'; }).join('') + '</select>'; };
+  h += '<div class="toolbar mvsides">' + mvSel('a', pl.a) + '<button type="button" class="btn sm" data-act="mv-swap" aria-label="Byt om">⇄</button>' + mvSel('b', pl.b) + '</div>';
+  // planen
+  const gs = P.mvGroups(pl);
+  const open = gs.reduce(function (a, g) { return a + g.rows.filter(function (r) { return !r.done; }).reduce(function (b, r) { return b + r.en.n; }, 0); }, 0);
+  const anyDone = gs.some(function (g) { return g.rows.some(function (r) { return r.done; }); });
+  let ph = '';
+  if (!gs.length) ph = '<div class="faint">Ingen flasker valgt endnu.</div>';
+  gs.forEach(function (g) {
+    const n = g.rows.reduce(function (a, r) { return a + (r.done ? 0 : r.en.n); }, 0);
+    ph += '<div class="eyebrow" style="margin:10px 0 4px">Fra ' + e(P.mvName(g.from)) + ' til ' + e(P.mvName(g.to)) + (n ? ' · ' + n + ' fl.' : '') + '</div>' + g.rows.map(function (r) {
+      return '<div class="mvpl' + (r.done ? ' done' : '') + '"><span>' + (r.done ? '✓ ' : '') + e(P.mvWineName(r.x.id)) + (r.x.ml !== 750 ? ' ' + K.sizeLabel(r.x.ml) : '') + ' <span class="faint">' + r.en.n + ' fl.' + (r.done ? ' · flyttet' : '') + '</span></span><button type="button" class="mvx" data-act="mv-del" data-key="' + e(r.k) + '" aria-label="Fjern">×</button></div>';
+    }).join('');
+  });
+  h += '<div class="section">' + panel('Planen' + (open ? ' · ' + open + ' fl.' : ''), ph + (gs.length ? '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">' + (open ? '<button type="button" class="btn pri sm" data-act="mv-copy">Kopiér listen</button>' : '') + (anyDone ? '<button type="button" class="btn sm" data-act="mv-clear" data-done="1">Fjern gennemførte</button>' : '') + '<button type="button" class="btn sm" data-act="mv-clear">Ryd planen</button></div>' : '')) + '</div>';
+  // søgning og de to sider
+  h += '<div class="toolbar"><span class="sbox"><input type="search" id="mv-q" placeholder="Søg i begge sider …" value="' + e(ui('mvq', '')) + '"><button type="button" class="sclear" id="mv-clear" aria-label="Ryd søgning"' + (ui('mvq', '') ? '' : ' hidden') + '>×</button></span></div>';
+  const tab = ui('mv_t', 'a');
+  h += '<div class="mvtabs">' + U.seg('mv_t', [['a', P.mvName(pl.a)], ['b', P.mvName(pl.b)]], tab) + '</div>';
+  h += '<div id="mv-cols">' + P.mvCols(pl) + '</div>';
+  return h;
+};
+P.mvCols = function (pl) {
+  pl = pl || P.mvPlan(); const tab = ui('mv_t', 'a');
+  const words = K.fold(ui('mvq', '')).trim().split(/\s+/).filter(Boolean);
+  return '<div class="mvgrid"><div class="mvcol' + (tab === 'a' ? '' : ' off') + '">' + P.mvCol(pl, pl.a, pl.b, words) + '</div><div class="mvcol' + (tab === 'b' ? '' : ' off') + '">' + P.mvCol(pl, pl.b, pl.a, words) + '</div></div>';
 };

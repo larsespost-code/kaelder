@@ -8,7 +8,7 @@ const PAGES = [
   ['overblik', 'Overblik'], ['samling', 'Samling'], ['udforsk', 'Udforsk'], ['udvikling', 'Udvikling & indsigt'], '-', ['lab', 'Cellar Lab']
 ];
 /* Undersider samlet under én fane: side → [fane, ui-nøgle] */
-const SUB = { drukket: ['samling', 'sm'], oftest: ['samling', 'sm'], glemte: ['samling', 'sm'], geografi: ['udforsk', 'uf'], druer: ['udforsk', 'uf'], producenter: ['udforsk', 'uf'], forhandlere: ['udforsk', 'uf'], vaerdi: ['udvikling', 'udv'], analyse: ['udvikling', 'udv'], aar: ['udvikling', 'udv'] };
+const SUB = { flyt: ['samling', 'sm'], drukket: ['samling', 'sm'], oftest: ['samling', 'sm'], glemte: ['samling', 'sm'], geografi: ['udforsk', 'uf'], druer: ['udforsk', 'uf'], producenter: ['udforsk', 'uf'], forhandlere: ['udforsk', 'uf'], vaerdi: ['udvikling', 'udv'], analyse: ['udvikling', 'udv'], aar: ['udvikling', 'udv'] };
 
 /* ---------------------------------------------------------------- datakilder */
 
@@ -97,11 +97,13 @@ A.usePayload = function (p, live, refreshing) {
   if (p.aliases) K.store.set('aliases', p.aliases);
   if (p.settings && Array.isArray(p.settings.weekendLocations)) K.saveSettings({ weekendLocations: p.settings.weekendLocations });
   if (p.settings && typeof p.settings.owner === 'string') { K.saveSettings({ owner: p.settings.owner }); A.setTitle(); }
+  if (p.settings && p.settings.movePlan && p.settings.movePlan.ts > ((K.store.get('moveplan', null) || {}).ts || 0)) K.store.set('moveplan', p.settings.movePlan);
   A.setDb(K.build(p.tables || {}));
 };
 
 A.setTitle = function () { const t = K.appTitle(); document.title = t; const b = document.querySelector('.brand .home b'); if (b) b.textContent = t; };
-A.pushSettings = function () { const s = K.settings(); if (s.syncUrl) A.post({ action: 'settings', settings: { weekendLocations: s.weekendLocations || [], owner: s.owner || '' } }).catch(function () { }); };
+A.pushSettings = function () { const s = K.settings(); if (s.syncUrl) A.post({ action: 'settings', settings: { weekendLocations: s.weekendLocations || [], owner: s.owner || '', movePlan: K.store.get('moveplan', null) } }).catch(function () { }); };
+A.pushSoon = function () { clearTimeout(A._pushT); A._pushT = setTimeout(A.pushSettings, 1500); };
 A.setDb = function (db) {
   A.db = db; A.all = db.items;
   A.refresh();
@@ -606,7 +608,7 @@ document.addEventListener('change', function (e) { const t = e.target; if (t.dat
   // tabeller og lister blokerer kun swipe, hvis de faktisk kan rulle sidelæns
   P.swipeBlocked = function (t) {
     if (t.closest(NO)) return true;
-    const sc = t.closest('.tw,.pl'); return !!(sc && sc.scrollWidth > sc.clientWidth + 2);
+    const sc = t.closest('.tw,.pl,.subnav'); return !!(sc && sc.scrollWidth > sc.clientWidth + 2);
   };
   const EASE = 'cubic-bezier(.22,.8,.25,1)';
   const reduce = function () { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; };
