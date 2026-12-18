@@ -121,7 +121,7 @@ P.locChips = function (title) {
 };
 P.samling = function () {
   const mvN = P.mvCount();
-  const opts = [['kaelder', 'Kælderen']].concat(A.db.bottleLevel ? [['glemte', 'Støvsamlere']] : [], A.db.hasConsumed ? [['drukket', 'Drukket'], ['oftest', 'Favoritter']] : [], P.mvOk() ? [['flyt', 'Flyt' + (mvN ? ' · ' + mvN : '')]] : []);
+  const opts = [['kaelder', 'Kælderen']].concat(A.db.bottleLevel ? [['glemte', 'Støvsamlere']] : [], A.db.hasConsumed ? [['drukket', 'Drukket'], ['oftest', 'Favoritter']] : [], P.mvOk() ? [['flyt', 'Flyt' + (mvN ? ' ' + mvN : '')]] : []);
   let sm = ui('sm', 'kaelder'); if (!opts.some(function (o) { return o[0] === sm; })) sm = 'kaelder';
   const nav = opts.length > 1 ? subnav('sm', opts, 'kaelder') : '';
   return nav + (sm === 'flyt' ? P.flyt() : sm === 'drukket' ? P.drukket() : sm === 'oftest' ? P.oftest() : sm === 'glemte' ? P.glemte() : P.samlingNu());
