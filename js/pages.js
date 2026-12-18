@@ -1863,15 +1863,19 @@ P.flyt = function () {
   const gs = P.mvGroups(pl);
   const open = gs.reduce(function (a, g) { return a + g.rows.filter(function (r) { return !r.done; }).reduce(function (b, r) { return b + r.en.n; }, 0); }, 0);
   const anyDone = gs.some(function (g) { return g.rows.some(function (r) { return r.done; }); });
+  // de to retninger for de valgte sider står altid øverst; andre retninger (fra tidligere valg) efter dem
+  const want = [pl.a + '>' + pl.b, pl.b + '>' + pl.a];
+  want.forEach(function (gk) { if (!gs.some(function (g) { return g.from + '>' + g.to === gk; })) { const x = gk.split('>'); gs.push({ from: x[0], to: x[1], rows: [] }); } });
+  gs.sort(function (a, b) { const ia = want.indexOf(a.from + '>' + a.to), ib = want.indexOf(b.from + '>' + b.to); return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib); });
   let ph = '';
-  if (!gs.length) ph = '<div class="faint">Ingen flasker valgt endnu.</div>';
-  gs.forEach(function (g) {
+  gs.forEach(function (g, gi) {
     const n = g.rows.reduce(function (a, r) { return a + (r.done ? 0 : r.en.n); }, 0);
-    ph += '<div class="eyebrow" style="margin:10px 0 4px">Fra ' + e(P.mvName(g.from)) + ' til ' + e(P.mvName(g.to)) + (n ? ' · ' + n + ' fl.' : '') + '</div>' + g.rows.map(function (r) {
+    ph += '<div class="ph" style="margin:' + (gi ? '18px' : '0') + ' 0 6px"><h3>Fra ' + e(P.mvName(g.from)) + ' til ' + e(P.mvName(g.to)) + ' · ' + n + ' fl.</h3></div>' + (g.rows.length ? '' : '<div class="faint" style="font-size:.9rem">Ingen flasker valgt.</div>') + g.rows.map(function (r) {
       return '<div class="mvpl' + (r.done ? ' done' : '') + '"><span>' + (r.done ? '✓ ' : '') + e(P.mvWineName(r.x.id)) + (r.x.ml !== 750 ? ' ' + K.sizeLabel(r.x.ml) : '') + ' <span class="faint">' + r.en.n + ' fl.' + (r.done ? ' · flyttet' : '') + '</span></span><button type="button" class="mvx" data-act="mv-del" data-key="' + e(r.k) + '" aria-label="Fjern">×</button></div>';
     }).join('');
   });
-  h += '<div class="section">' + panel('Planen' + (open ? ' · ' + open + ' fl.' : ''), ph + (gs.length ? '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">' + (open ? '<button type="button" class="btn pri sm" data-act="mv-copy">Kopiér listen</button>' : '') + (anyDone ? '<button type="button" class="btn sm" data-act="mv-clear" data-done="1">Fjern gennemførte</button>' : '') + '<button type="button" class="btn sm" data-act="mv-clear">Ryd planen</button></div>' : '')) + '</div>';
+  const anyRows = gs.some(function (g) { return g.rows.length; });
+  h += '<div class="section">' + '<section class="panel">' + ph + (anyRows ? '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">' + (open ? '<button type="button" class="btn pri sm" data-act="mv-copy">Kopiér listen</button>' : '') + (anyDone ? '<button type="button" class="btn sm" data-act="mv-clear" data-done="1">Fjern gennemførte</button>' : '') + '<button type="button" class="btn sm" data-act="mv-clear">Ryd planen</button></div>' : '') + '</section></div>';
   // søgning og de to sider
   h += '<div class="toolbar"><span class="sbox"><input type="search" id="mv-q" placeholder="Søg i begge sider …" value="' + e(ui('mvq', '')) + '"><button type="button" class="sclear" id="mv-clear" aria-label="Ryd søgning"' + (ui('mvq', '') ? '' : ' hidden') + '>×</button></span></div>';
   const tab = ui('mv_t', 'a');
