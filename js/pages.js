@@ -1870,7 +1870,7 @@ P.flyt = function () {
   let ph = '';
   gs.forEach(function (g, gi) {
     const n = g.rows.reduce(function (a, r) { return a + (r.done ? 0 : r.en.n); }, 0);
-    ph += '<div class="ph" style="margin:' + (gi ? '18px' : '0') + ' 0 6px"><h3>Fra ' + e(P.mvName(g.from)) + ' til ' + e(P.mvName(g.to)) + ' · ' + n + ' fl.</h3></div>' + (g.rows.length ? '' : '<div class="faint" style="font-size:.9rem">Ingen flasker valgt.</div>') + g.rows.map(function (r) {
+    ph += '<div class="ph" style="margin:' + (gi ? '18px' : '0') + ' 0 6px"><h3>Fra ' + e(P.mvName(g.from)) + ' til ' + e(P.mvName(g.to)) + ' · ' + n + ' fl.</h3></div>' + (g.rows.length ? '' : '<div class="faint" style="font-size:.9rem">Ingen flasker valgt.</div>') + P.mvSplit(g) + g.rows.map(function (r) {
       return '<div class="mvpl' + (r.done ? ' done' : '') + '"><span>' + (r.done ? '✓ ' : '') + e(P.mvWineName(r.x.id)) + (r.x.ml !== 750 ? ' ' + K.sizeLabel(r.x.ml) : '') + ' <span class="faint">' + r.en.n + ' fl.' + (r.done ? ' · flyttet' : '') + '</span></span><button type="button" class="mvx" data-act="mv-del" data-key="' + e(r.k) + '" aria-label="Fjern">×</button></div>';
     }).join('');
   });
@@ -1887,4 +1887,24 @@ P.mvCols = function (pl) {
   pl = pl || P.mvPlan(); const tab = ui('mv_t', 'a');
   const words = K.fold(ui('mvq', '')).trim().split(/\s+/).filter(Boolean);
   return '<div class="mvgrid"><div class="mvcol' + (tab === 'a' ? '' : ' off') + '">' + P.mvCol(pl, pl.a, pl.b, words) + '</div><div class="mvcol' + (tab === 'b' ? '' : ' off') + '">' + P.mvCol(pl, pl.b, pl.a, words) + '</div></div>';
+};
+
+/* hvor kommer de valgte flasker fra, når siden består af flere lokationer (fx Lejligheden) */
+P.mvSplit = function (g) {
+  const ls = P.mvLocs(g.from); if (ls.length < 2) return '';
+  const cnt = {}; let unsure = 0, tot = 0;
+  g.rows.forEach(function (r) {
+    if (r.done) return;
+    const m = {}; let all = 0;
+    A.all.forEach(function (i) { if (i.w.id === r.x.id && i.ml === r.x.ml && ls.indexOf(i.loc) >= 0) { m[i.loc] = (m[i.loc] || 0) + i.qty; all += i.qty; } });
+    const ks = Object.keys(m), n = Math.min(r.en.n, all); tot += n;
+    if (ks.length === 1) cnt[ks[0]] = (cnt[ks[0]] || 0) + n;
+    else if (n === all) ks.forEach(function (k) { cnt[k] = (cnt[k] || 0) + m[k]; });
+    else unsure += n; // vinen ligger flere steder, og kun nogle af flaskerne flyttes
+  });
+  if (!tot) return '';
+  const parts = ls.map(function (l, i) { return { name: l, n: cnt[l] || 0, color: U.series(i) }; }).filter(function (x) { return x.n; }).sort(function (a, b) { return b.n - a.n; });
+  if (unsure) parts.push({ name: 'Ligger flere steder', n: unsure, color: 'var(--line-2)' });
+  return '<div class="mvsplit"><div class="mvbar">' + parts.map(function (x) { return '<span style="flex:' + x.n + ';background:' + x.color + '" title="' + e(x.name) + ': ' + x.n + ' fl."></span>'; }).join('') + '</div>' +
+    '<div class="mvleg">' + parts.map(function (x) { return '<span><i style="background:' + x.color + '"></i>' + e(x.name) + ' <b>' + x.n + '</b></span>'; }).join('') + '</div></div>';
 };
