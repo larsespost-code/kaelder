@@ -208,7 +208,7 @@ A.renderFilters = function () {
   const wk = (K.settings().weekendLocations || []).filter(function (l) { return db.locations.indexOf(l) >= 0; });
   let h = '<div class="fbar-row">' + FILTER_MAIN.map(btn).join('') +
     '<button class="fbtn" data-fpop="#more">Flere filtre</button>' +
-    (db.hasLoc && wk.length ? '<button class="fbtn" data-weekend="1" title="Røde vine på ' + K.esc(wk.join(', ')) + '">Lejligheden</button>' : '') +
+    (db.hasLoc && wk.length ? '<button class="fbtn" data-weekend="1" title="Alle vine på ' + K.esc(wk.join(', ')) + '">Lejligheden</button>' : '') +
     '<span class="fsum num">' + (st.bottles === tot ? K.n0(tot) + ' fl.' : K.n0(st.bottles) + ' af ' + K.n0(tot) + ' fl.') + ' · ' + K.n0(st.wines) + ' vine · ' + K.money(st.value) + '</span></div>';
   // chips
   let chips = '';
@@ -454,7 +454,7 @@ document.addEventListener('click', function (e) {
   if (d.store) { P.showStore(d.store); return; }
   if (t.closest && t.closest('[data-curtog]')) { K.saveSettings({ currency: K.settings().currency === 'DKK' ? 'EUR' : 'DKK' }); A.refresh(); return; }
   if (d.seg) { if (d.seg === 'popmode') { A.popMode = d.val; t.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === t); }); return; } if (d.seg === 'cur') { K.saveSettings({ currency: d.val }); A.refresh(); return; } A.ui[d.seg] = d.val; A.render(); return; }
-  if (d.weekend) { const wk = K.settings().weekendLocations || []; K.filters.dims.location = { mode: 'in', vals: new Set(wk) }; K.filters.dims.color = { mode: 'in', vals: new Set(['Rød']) }; A.refresh(); return; }
+  if (d.weekend) { const wk = K.settings().weekendLocations || []; K.filters.dims.location = { mode: 'in', vals: new Set(wk) }; A.refresh(); return; }
   if (d.wlreg) { A.closeDrawer(); A.go('vinkort', { items: U._reg[+d.wlreg].items, title: U._reg[+d.wlreg].title }); return; }
   if (d.csvreg) { A.downloadCSV(U._reg[+d.csvreg].items); return; }
   if (d.wine) { A.showWine(d.wine); return; }
