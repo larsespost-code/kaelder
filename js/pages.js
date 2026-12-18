@@ -1294,7 +1294,11 @@ P.act = function (act, t, ev) {
     case 'print': window.print(); break;
     case 'mv-box': { const pl = P.mvPlan(); const k = t.dataset.key, i = +t.dataset.k; const en = pl.sel[k]; const cur = en ? en.n : 0; const n = cur >= i ? i - 1 : i;
       if (n <= 0) delete pl.sel[k]; else if (en) en.n = n; else { const x = P.mvKeyParts(k); pl.sel[k] = { n: n, toBase: P.mvQty(x.to, x.id, x.ml) }; }
-      P.mvSave(pl); A.render(); } break;
+      // planen over listen kan få en ny linje: hold den trykkede boks samme sted på skærmen
+      const y0 = t.getBoundingClientRect().top;
+      P.mvSave(pl); A.render();
+      const nb = document.querySelector('.mvb[data-key="' + (window.CSS && CSS.escape ? CSS.escape(k) : k) + '"][data-k="' + i + '"]');
+      if (nb) window.scrollBy(0, nb.getBoundingClientRect().top - y0); } break;
     case 'mv-del': { const pl = P.mvPlan(); delete pl.sel[t.dataset.key]; P.mvSave(pl); A.render(); } break;
     case 'mv-swap': { const pl = P.mvPlan(); const a = pl.a; pl.a = pl.b; pl.b = a; P.mvSave(pl); A.render(); } break;
     case 'mv-side': if (t.tagName === 'SELECT') { const pl = P.mvPlan(); pl[t.dataset.side] = t.value; if (pl.a === pl.b) pl[t.dataset.side === 'a' ? 'b' : 'a'] = P.mvSides().map(function (o) { return o[0]; }).find(function (v) { return v !== t.value; }); P.mvSave(pl); A.render(); } break;
