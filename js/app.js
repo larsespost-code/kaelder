@@ -208,7 +208,7 @@ A.renderFilters = function () {
   const wk = (K.settings().weekendLocations || []).filter(function (l) { return db.locations.indexOf(l) >= 0; });
   let h = '<div class="fbar-row">' + FILTER_MAIN.map(btn).join('') +
     '<button class="fbtn" data-fpop="#more">Flere filtre</button>' +
-    (db.hasLoc && wk.length ? '<button class="fbtn" data-weekend="1" title="Røde vine på ' + K.esc(wk.join(', ')) + '">Weekendvine</button>' : '') +
+    (db.hasLoc && wk.length ? '<button class="fbtn" data-weekend="1" title="Røde vine på ' + K.esc(wk.join(', ')) + '">Lejligheden</button>' : '') +
     '<span class="fsum num">' + (st.bottles === tot ? K.n0(tot) + ' fl.' : K.n0(st.bottles) + ' af ' + K.n0(tot) + ' fl.') + ' · ' + K.n0(st.wines) + ' vine · ' + K.money(st.value) + '</span></div>';
   // chips
   let chips = '';

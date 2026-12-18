@@ -115,7 +115,7 @@ P.locChips = function (title) {
   const b = function (on, loc, label, n) { return '<button type="button" class="fbtn' + (on ? ' loc' : '') + '" data-act="mad-loc" data-loc="' + e(loc) + '" aria-pressed="' + !!on + '">' + e(label) + (n !== undefined ? ' <span class="faint" style="font-weight:400">' + n + '</span>' : '') + '</button>'; };
   const locs = A.db.locations.filter(Boolean).sort(function (x, y) { return (cnt[y] || 0) - (cnt[x] || 0); });
   return (title ? '<div class="eyebrow" style="margin-bottom:6px">' + title + '</div>' : '') + '<div class="chiprow">' +
-    b(!cur.size, '*', 'Alle', K.sum(A.all)) + (wkl.length ? b(wkOn, '#wk', 'Weekend', wkN) : '') +
+    b(!cur.size, '*', 'Alle', K.sum(A.all)) + (wkl.length ? b(wkOn, '#wk', 'Lejligheden', wkN) : '') +
     locs.map(function (l) { return b(cur.has(l), l, l, cnt[l] || 0); }).join('') + '</div>' +
     '<div class="faint" style="font-size:.8rem;margin:-2px 0 10px">' + (cur.size > 1 ? K.n0(K.sum(A.view)) + ' fl. på ' + cur.size + ' lokationer valgt. ' : '') + 'Tryk på flere lokationer for at lægge dem sammen.</div>';
 };
@@ -1221,7 +1221,7 @@ P.data = function () {
   // settings
   h += '<div class="grid g2 section">' + panel('Indstillinger', '<div style="display:grid;gap:12px">' +
     '<label>Dit navn<br><input type="text" data-act="cfg-owner" value="' + e(s.owner || '') + '" placeholder="fx Pelle" maxlength="30" autocomplete="given-name" style="width:100%;max-width:260px"><br><span class="faint" style="font-size:13px">Bruges i titlen: »' + e(K.appTitle()) + '«. Tomt felt giver »Mine vine«.</span></label>' +
-    '<div>Weekendlokationer<br>' + (db.hasLoc ? '<div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px">' + db.locations.filter(Boolean).map(function (l) { return '<label class="inl"><input type="checkbox" data-act="cfg-wk" value="' + e(l) + '"' + ((s.weekendLocations || []).indexOf(l) >= 0 ? ' checked' : '') + '> ' + e(l) + '</label>'; }).join('') + '</div><span class="faint" style="font-size:13px">Knappen »Weekendvine« i filterlinjen viser røde vine på de valgte lokationer.</span>' : '<span class="faint">Kræver lokationsdata fra CellarTracker (Individual Bottles).</span>') + '</div>' +
+    '<div>Lokationer i lejligheden<br>' + (db.hasLoc ? '<div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px">' + db.locations.filter(Boolean).map(function (l) { return '<label class="inl"><input type="checkbox" data-act="cfg-wk" value="' + e(l) + '"' + ((s.weekendLocations || []).indexOf(l) >= 0 ? ' checked' : '') + '> ' + e(l) + '</label>'; }).join('') + '</div><span class="faint" style="font-size:13px">Knappen »Lejligheden« i filterlinjen viser røde vine på de valgte lokationer.</span>' : '<span class="faint">Kræver lokationsdata fra CellarTracker (Individual Bottles).</span>') + '</div>' +
     '<label>Visningsvaluta<br>' + U.select('cfg-cur', [['EUR', 'EUR (kildens valuta)'], ['DKK', 'DKK']], s.currency, ' data-act="cfg-cur"') + (s.currency === 'DKK' ? ' kurs <input type="number" step="0.01" value="' + s.dkkRate + '" data-act="cfg-rate" style="width:90px"> kr. pr. € <span class="faint">(fast kurs du selv angiver)</span>' : '') + '</label>' +
     '</div>') +
     panel('Producentgrupper', P.aliasEditor(), { def: 'Rå navne fra CellarTracker samlet under ét gruppenavn i ranglister og analyser. Vinkortet bruger altid det oprindelige navn. Ingen automatiske sammenlægninger.' }) + '</div>';
@@ -1240,7 +1240,7 @@ P.sourceMatrix = function () {
   const row = function (name, ok, txt, fn) { return '<tr><td>' + name + '</td><td>' + (ok ? '<span style="color:var(--good)">●</span> ' : '<span class="faint">○</span> ') + e(txt) + '</td><td class="muted">' + fn + '</td></tr>'; };
   return '<div class="tw"><table><thead><tr><th>CT-tabel</th><th>Status</th><th>Gør muligt</th></tr></thead><tbody>' +
     row('List (beholdning)', !!db.tables.List, db.tables.List ? db.tables.List + ' rækker' : 'mangler', 'Alt grundlæggende') +
-    row('Inventory (flasker)', db.bottleLevel, db.bottleLevel ? db.tables.Inventory + ' flasker' : db.tables.Inventory ? 'indlæst, men stemmer ikke' : 'ikke indlæst', 'Lokation, bin, weekendvine') +
+    row('Inventory (flasker)', db.bottleLevel, db.bottleLevel ? db.tables.Inventory + ' flasker' : db.tables.Inventory ? 'indlæst, men stemmer ikke' : 'ikke indlæst', 'Lokation, bin, lejligheden') +
     row('Purchase (køb)', db.hasPurchases, db.hasPurchases ? (db.tables.Purchase || db.purchases.length) + ' køb' : 'ikke indlæst', 'Købshistorik og forhandlere') +
     row('Consumed (afgang)', db.hasConsumed, db.hasConsumed ? db.consumed.length + ' hændelser' : 'ikke indlæst', 'Forbrug, køb mod drukket') +
     row('Notes (smagninger)', db.notes.length > 0, db.notes.length ? db.notes.length + ' scores' : 'ingen scores', 'Egne scores (senere)') +
@@ -1789,9 +1789,9 @@ P.yearCharts = function (y) {
 
 /* ================================================================ FLYTTEPLAN: hvad skal flyttes mellem to lokationer (fx Weekend og Bunkeren) */
 P.mvWk = function () { return (K.settings().weekendLocations || []).filter(function (l) { return A.db.locations.indexOf(l) >= 0; }); };
-P.mvSides = function () { const wk = P.mvWk(); return (wk.length ? [['#wk', 'Weekend']] : []).concat(A.db.locations.filter(Boolean).map(function (l) { return [l, l]; })); };
+P.mvSides = function () { const wk = P.mvWk(); return (wk.length ? [['#wk', 'Lejligheden']] : []).concat(A.db.locations.filter(Boolean).map(function (l) { return [l, l]; })); };
 P.mvOk = function () { return A.db.hasLoc && A.db.bottleLevel && A.db.locations.filter(Boolean).length >= 2; };
-P.mvName = function (side) { return side === '#wk' ? 'Weekend' : side; };
+P.mvName = function (side) { return side === '#wk' ? 'Lejligheden' : side; };
 P.mvLocs = function (side) { return side === '#wk' ? P.mvWk() : [side]; };
 P.mvPlan = function () {
   const pl = K.store.get('moveplan', null) || {};
