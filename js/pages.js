@@ -1871,7 +1871,7 @@ P.flyt = function () {
   gs.forEach(function (g, gi) {
     const n = g.rows.reduce(function (a, r) { return a + (r.done ? 0 : r.en.n); }, 0);
     ph += '<div class="ph" style="margin:' + (gi ? '18px' : '0') + ' 0 6px"><h3>Fra ' + e(P.mvName(g.from)) + ' til ' + e(P.mvName(g.to)) + ' · ' + n + ' fl.</h3></div>' + (g.rows.length ? '' : '<div class="faint" style="font-size:.9rem">Ingen flasker valgt.</div>') + P.mvSplit(g) + g.rows.map(function (r) {
-      return '<div class="mvpl' + (r.done ? ' done' : '') + '"><span>' + (r.done ? '✓ ' : '') + e(P.mvWineName(r.x.id)) + (r.x.ml !== 750 ? ' ' + K.sizeLabel(r.x.ml) : '') + ' <span class="faint">' + r.en.n + ' fl.' + (r.done ? ' · flyttet' : '') + '</span></span><button type="button" class="mvx" data-act="mv-del" data-key="' + e(r.k) + '" aria-label="Fjern">×</button></div>';
+      return '<div class="mvpl' + (r.done ? ' done' : '') + '"><span>' + (r.done ? '✓ ' : P.mvDots(g.from, r)) + e(P.mvWineName(r.x.id)) + (r.x.ml !== 750 ? ' ' + K.sizeLabel(r.x.ml) : '') + ' <span class="faint">' + r.en.n + ' fl.' + (r.done ? ' · flyttet' : '') + '</span></span><button type="button" class="mvx" data-act="mv-del" data-key="' + e(r.k) + '" aria-label="Fjern">×</button></div>';
     }).join('');
   });
   const anyRows = gs.some(function (g) { return g.rows.length; });
@@ -1895,16 +1895,29 @@ P.mvSplit = function (g) {
   const cnt = {}; let unsure = 0, tot = 0;
   g.rows.forEach(function (r) {
     if (r.done) return;
-    const m = {}; let all = 0;
-    A.all.forEach(function (i) { if (i.w.id === r.x.id && i.ml === r.x.ml && ls.indexOf(i.loc) >= 0) { m[i.loc] = (m[i.loc] || 0) + i.qty; all += i.qty; } });
-    const ks = Object.keys(m), n = Math.min(r.en.n, all); tot += n;
-    if (ks.length === 1) cnt[ks[0]] = (cnt[ks[0]] || 0) + n;
-    else if (n === all) ks.forEach(function (k) { cnt[k] = (cnt[k] || 0) + m[k]; });
-    else unsure += n; // vinen ligger flere steder, og kun nogle af flaskerne flyttes
+    const o = P.mvRowLocs(g.from, r); tot += o.n;
+    o.parts.forEach(function (x) { cnt[x.loc] = (cnt[x.loc] || 0) + x.n; }); unsure += o.unsure;
   });
   if (!tot) return '';
   const parts = ls.map(function (l, i) { return { name: l, n: cnt[l] || 0, color: U.series(i) }; }).filter(function (x) { return x.n; }).sort(function (a, b) { return b.n - a.n; });
   if (unsure) parts.push({ name: 'Ligger flere steder', n: unsure, color: 'var(--line-2)' });
   return '<div class="mvsplit"><div class="mvbar">' + parts.map(function (x) { return '<span style="flex:' + x.n + ';background:' + x.color + '" title="' + e(x.name) + ': ' + x.n + ' fl."></span>'; }).join('') + '</div>' +
     '<div class="mvleg">' + parts.map(function (x) { return '<span><i style="background:' + x.color + '"></i>' + e(x.name) + ' <b>' + x.n + '</b></span>'; }).join('') + '</div></div>';
+};
+
+/* hvilke lokationer en valgt vin kommer fra: sikre dele og et usikkert rest (vinen ligger flere steder, og kun nogle flyttes) */
+P.mvRowLocs = function (side, r) {
+  const ls = P.mvLocs(side), m = {}; let all = 0;
+  A.all.forEach(function (i) { if (i.w.id === r.x.id && i.ml === r.x.ml && ls.indexOf(i.loc) >= 0) { m[i.loc] = (m[i.loc] || 0) + i.qty; all += i.qty; } });
+  const ks = Object.keys(m), n = Math.min(r.en.n, all);
+  if (ks.length === 1) return { n: n, parts: [{ loc: ks[0], n: n }], unsure: 0 };
+  if (n === all) return { n: n, parts: ks.map(function (k) { return { loc: k, n: m[k] }; }), unsure: 0 };
+  return { n: n, parts: [], unsure: n, maybe: ks };
+};
+P.mvDots = function (side, r) {
+  const ls = P.mvLocs(side); if (ls.length < 2) return '';
+  const o = P.mvRowLocs(side, r);
+  const dot = function (c, t) { return '<i class="mvdot" style="background:' + c + '" title="' + e(t) + '"></i>'; };
+  if (o.unsure) return dot('var(--line-2)', 'Ligger flere steder: ' + o.maybe.join(', '));
+  return o.parts.map(function (x) { return dot(U.series(ls.indexOf(x.loc)), x.loc); }).join('');
 };
